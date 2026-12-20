@@ -7,3 +7,4 @@ export * from "./modal.tsx";
 export * from "./format.ts";
 export * from "./keep-form.ts";
 export * from "./row-link.tsx";
+export * from "./vortex.tsx";

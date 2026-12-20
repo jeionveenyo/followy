@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FollowyLogo } from "@followy/ui";
+import { AuthBackdrop, FollowyLogo } from "@followy/ui";
 import { LoginForm } from "@/components/login-form";
 import { signIn } from "./actions";
 
@@ -8,8 +8,9 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   return (
+    <AuthBackdrop>
     <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="flex w-full max-w-[420px] flex-col gap-5 rounded-2xl border border-line bg-white p-8">
+      <div className="flex w-full max-w-[420px] flex-col gap-5 rounded-2xl bg-white p-8 shadow-[0_30px_80px_rgba(0,0,0,.5)]">
         <div>
           <FollowyLogo height={34} />
           <h1 className="mt-5 text-2xl font-bold">Log in to your brand</h1>
@@ -22,5 +23,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </p>
       </div>
     </div>
+    </AuthBackdrop>
   );
 }

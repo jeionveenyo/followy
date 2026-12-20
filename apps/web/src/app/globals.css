@@ -3,3 +3,27 @@
 
 /* Let Tailwind see the class names used inside the shared UI package. */
 @source "../../../../packages/ui/src";
+
+.vx-word{background:linear-gradient(90deg,#8EE0CF,#F5B841 55%,#FF6B5B);-webkit-background-clip:text;background-clip:text;color:transparent;animation:vxWord .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vxWord{from{opacity:0;transform:translateY(.35em);filter:blur(6px)}}
+.vx-in{animation:vxIn .9s ease-out both}@keyframes vxIn{from{opacity:0;transform:translateY(16px)}}
+.fw-rise{transform-origin:bottom;animation:fwRise .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fwRise{from{transform:scaleY(0)}}
+.fw-in{animation:fwIn .7s ease-out both}
+@keyframes fwIn{from{opacity:0;transform:translateY(18px)}}
+.fw-marquee{animation:fwMarquee 32s linear infinite}
+@keyframes fwMarquee{to{transform:translateX(-50%)}}
+.fw-wave{transform-origin:center;animation:fwWave 1.1s ease-in-out infinite alternate}
+@keyframes fwWave{from{transform:scaleY(.25)}}
+.fw-pulse{animation:fwPulse 1.6s ease-in-out infinite}
+@keyframes fwPulse{50%{box-shadow:0 0 0 8px rgba(255,107,91,0)}from{box-shadow:0 0 0 0 rgba(255,107,91,.55)}}
+.fw-bar{transform-origin:left;animation:fwBar 5s linear both}
+@keyframes fwBar{from{transform:scaleX(0)}}
+@media (max-width: 720px){.m-hide{display:none !important}.m-nav{column-gap:12px !important}.m-logo{height:24px !important}.m-ctabox{padding:22px !important}.m-ctabox a{flex:1 1 100%;text-align:center}.m-navbtn a{padding:9px 12px !important;font-size:13px !important}.m-eyebrow{font-size:11.5px !important;padding:6px 11px !important;margin-top:36px !important}.m-cta{width:100%}.m-cta a{flex:1 1 100%;text-align:center}
+.m-tabs{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px !important}.m-tabs button{padding:10px !important;border-radius:12px !important}.m-sub{display:none !important}.m-tablabel{font-size:13.5px !important;line-height:1.2}
+.m-feat{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px !important}.m-card{padding:14px !important}.m-card h3{font-size:15px !important;margin-top:10px !important}.m-card p{font-size:13px !important}.m-card>span{width:36px !important;height:36px !important}.m-copy{margin-left:0 !important}}
+.ft-earth{background-image:url(/brand/world-dots-fine.svg);background-repeat:repeat-x;background-size:2600px 968px;background-position:0 -20px;animation:ftSpin 120s linear infinite}@keyframes ftSpin{from{background-position:2600px -20px}}
+.ft-stars{background-image:radial-gradient(1px 1px at 20px 30px,rgba(255,255,255,.7),transparent),radial-gradient(1px 1px at 140px 90px,rgba(255,255,255,.5),transparent),radial-gradient(1.5px 1.5px at 260px 50px,rgba(255,255,255,.6),transparent);background-size:300px 160px}
+.ft-word{-webkit-mask-image:linear-gradient(180deg,#000 10%,transparent 88%);mask-image:linear-gradient(180deg,#000 10%,transparent 88%)}
+@media (max-width: 720px){.ft-stars{height:470px !important}.ft-cards{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
