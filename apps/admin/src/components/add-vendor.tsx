@@ -36,7 +36,7 @@ function AddVendorModal({ trialDays, vendorUrl, onClose }: { trialDays: number; 
         <Field label="Brand name" className="sm:col-span-2"><Input name="name" required maxLength={80} /></Field>
         <Field label="Admin's name"><Input name="adminName" required maxLength={80} /></Field>
         <Field label="Admin's email"><Input name="email" type="email" required /></Field>
-        <Field label="Phone (optional)"><Input name="phone" type="tel" /></Field>
+        <Field label="Mobile number"><Input name="phone" type="tel" inputMode="tel" placeholder="01XXXXXXXXX" required /></Field>
         <Field label="Free trial days"><Input name="trialDays" type="number" min={0} max={90} defaultValue={trialDays} /></Field>
         {state.error && <Notice tone="error" className="sm:col-span-2">{state.error}</Notice>}
         <div className="flex justify-end gap-2 sm:col-span-2">

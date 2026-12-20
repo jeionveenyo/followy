@@ -1,5 +1,6 @@
 import { BILLING_TONE_STYLE, billingState, monthlyFee } from "@followy/core";
-import { Card, CardTitle, Chip, EmptyState, Notice, PageHeader, StatGrid, StatTile, TableBox, shortDate, taka } from "@followy/ui";
+import Link from "next/link";
+import { Card, CardTitle, Chip, EmptyState, Notice, PageHeader, RowLink, StatGrid, StatTile, TableBox, shortDate, taka } from "@followy/ui";
 import { PayForm } from "@/components/pay-form";
 import { adminContext } from "@/lib/require-admin";
 
@@ -70,17 +71,18 @@ export default async function BillingPage() {
               <EmptyState>No invoices yet. Your first invoice comes when the free trial ends{vendor.trialEndsAt ? ` on ${shortDate(vendor.trialEndsAt)}` : ""}.</EmptyState>
             ) : (
               <TableBox minWidth={640}>
-                <thead><tr><th>Invoice</th><th>Period</th><th>Agents</th><th>Total</th><th>Due</th><th>Status</th></tr></thead>
+                <thead><tr><th>Invoice</th><th>Period</th><th>Agents</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                   {invoices.map((i) => (
-                    <tr key={i.id}>
-                      <th scope="row">{i.number}</th>
+                    <RowLink key={i.id} href={`/billing/${i.id}`}>
+                      <th scope="row"><Link href={`/billing/${i.id}`} className="font-semibold text-ink">{i.number}</Link></th>
                       <td>{shortDate(i.periodStart)} to {shortDate(i.periodEnd)}</td>
                       <td>{i.agentCount}</td>
                       <td>{taka(i.total)}</td>
                       <td>{shortDate(i.dueAt)}</td>
                       <td><Chip style={INVOICE_STYLE[i.status]}>{i.status === "PAID" ? "Paid" : waiting.has(i.id) ? "Pending" : i.status === "OVERDUE" ? "Overdue" : i.status === "VOID" ? "Void" : "Due"}</Chip></td>
-                    </tr>
+                      <td className="text-right"><Link href={`/billing/${i.id}`} className="font-semibold text-teal">View</Link></td>
+                    </RowLink>
                   ))}
                 </tbody>
               </TableBox>
@@ -93,7 +95,7 @@ export default async function BillingPage() {
                 <thead><tr><th>Sent</th><th>Invoice</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>
                 <tbody>
                   {submissions.map((s) => (
-                    <tr key={s.id}>
+                    <RowLink key={s.id} href={`/billing/${s.invoiceId}`}>
                       <td>{shortDate(s.createdAt)}</td>
                       <td>{number.get(s.invoiceId)}</td>
                       <td>{s.reference}</td>
@@ -102,7 +104,7 @@ export default async function BillingPage() {
                         <Chip style={REVIEW_STYLE[s.status]}>{REVIEW_LABEL[s.status]}</Chip>
                         {s.status === "REJECTED" && s.reviewNote && <div className="mt-1 text-xs text-coral-text">{s.reviewNote}</div>}
                       </td>
-                    </tr>
+                    </RowLink>
                   ))}
                 </tbody>
               </TableBox>

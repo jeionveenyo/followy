@@ -1,17 +1,10 @@
 import { can } from "@followy/auth";
-import { PERMISSIONS } from "@followy/core";
+import { PERMISSIONS, activityLabel } from "@followy/core";
 import { Card, CardTitle, Chip, PageHeader, TableBox, buttonClass, dateTime } from "@followy/ui";
 import { BrandForm, PasswordForm } from "@/components/settings-forms";
 import { vendorContext } from "@/lib/session";
 
 export const metadata = { title: "Settings" };
-
-const ACTION_LABEL: Record<string, string> = {
-  signed_in: "Signed in", customers_exported: "Exported customers", customer_created: "Added a customer", customer_merged: "Merged a customer",
-  customer_updated: "Updated a customer", customers_assigned: "Assigned customers", agent_added: "Added an agent", agent_access_changed: "Changed agent access",
-  agent_activated: "Turned an agent on", agent_paused: "Paused an agent", agent_password_reset: "Reset an agent's password", password_changed: "Changed password",
-  brand_updated: "Edited business profile", customer_deleted: "Deleted a customer",
-};
 
 export default async function SettingsPage() {
   const { db, user, vendor } = await vendorContext({ allowSuspended: true });
@@ -61,7 +54,7 @@ export default async function SettingsPage() {
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead>
           <tbody>
             {log.map((l) => (
-              <tr key={l.id}><td>{dateTime(l.createdAt)}</td><td>{l.userId ? who.get(l.userId) ?? "Removed user" : "–"}</td><td>{ACTION_LABEL[l.action] ?? l.action.replace(/_/g, " ")}</td><td>{l.detail ?? ""}</td></tr>
+              <tr key={l.id}><td>{dateTime(l.createdAt)}</td><td>{l.userId ? who.get(l.userId) ?? "Removed user" : l.action.startsWith("owner_") ? "Followy" : "–"}</td><td>{activityLabel(l.action)}</td><td>{l.detail ?? ""}</td></tr>
             ))}
           </tbody>
         </TableBox>

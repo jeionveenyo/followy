@@ -50,7 +50,7 @@ export function AppShell({ subtitle, nav, userLabel, signOutAction, children }: 
       <nav
         aria-label="Main menu"
         className={cn(
-          "flex flex-col gap-1.5 bg-ink px-4 py-3 text-[#E9E3D8] min-[720px]:sticky min-[720px]:top-0 min-[720px]:h-screen min-[720px]:flex-none min-[720px]:self-start min-[720px]:overflow-y-auto min-[720px]:py-4",
+          "flex flex-col gap-1.5 bg-ink px-4 py-3 text-[#E9E3D8] print:hidden min-[720px]:sticky min-[720px]:top-0 min-[720px]:h-screen min-[720px]:flex-none min-[720px]:self-start min-[720px]:overflow-y-auto min-[720px]:py-4",
           collapsed ? "min-[720px]:w-[76px] min-[720px]:px-4" : "min-[720px]:w-[240px] min-[720px]:px-3.5",
         )}
       >

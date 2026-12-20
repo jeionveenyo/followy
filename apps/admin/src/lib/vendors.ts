@@ -64,3 +64,24 @@ export const INVOICE_STYLE: Record<string, { bg: string; fg: string }> = {
   OVERDUE: BILLING_TONE_STYLE.overdue,
   VOID: BILLING_TONE_STYLE.trial,
 };
+
+type TeamMember = { name: string; email: string; phone: string | null; role: string; active: boolean; lastLoginAt: Date | null; createdAt: Date };
+type ActivityRow = { createdAt: Date; action: string; detail: string | null; userName: string | null; role: string | null; ip: string | null };
+type VendorStats = { customersAdded: number; ordersAdded: number; followUps: number; signIns: number };
+
+/** One vendor's page: account details, team, counts and activity. Still no customer data. */
+export async function loadVendorDetail(id: string) {
+  const c = await loadConsole();
+  const v = c.rows.find((r) => r.id === id);
+  if (!v) return null;
+  const db = c.db;
+  const [team, activity, [stats], profile] = await Promise.all([
+    db.$queryRaw<TeamMember[]>`SELECT * FROM admin_vendor_team(${id})`,
+    db.$queryRaw<ActivityRow[]>`SELECT * FROM admin_vendor_activity(${id}, 100)`,
+    db.$queryRaw<VendorStats[]>`SELECT * FROM admin_vendor_stats(${id})`,
+    db.vendorProfile.findUnique({ where: { vendorId: id } }),
+  ]);
+  const invoices = c.invoices.filter((i) => i.vendorId === id).sort((a, b) => b.periodStart.getTime() - a.periodStart.getTime());
+  const submissions = c.submissions.filter((s) => s.vendorId === id);
+  return { v, team, activity, stats, profile, invoices, submissions, settings: c.settings };
+}

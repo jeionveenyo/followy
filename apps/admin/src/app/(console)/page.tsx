@@ -49,12 +49,12 @@ export default async function OverviewPage() {
               {pending.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand p-3">
                   <span><strong>{vendorName.get(s.vendorId)}</strong> sent {taka(s.amount)} ({s.reference})</span>
-                  <Link href="/invoices" className="font-semibold text-teal">Review payment</Link>
+                  <Link href={`/invoices/${s.invoiceId}`} className="font-semibold text-teal">Review payment</Link>
                 </li>
               ))}
               {overdue.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand p-3">
-                  <span><strong>{r.name}</strong> owes {taka(r.openTotal)}</span>
+                  <span><Link href={`/vendors/${r.id}`} className="font-bold text-ink">{r.name}</Link> owes {taka(r.openTotal)}</span>
                   <Chip style={BILLING_TONE_STYLE[r.billing.tone]}>{r.billing.label}</Chip>
                 </li>
               ))}

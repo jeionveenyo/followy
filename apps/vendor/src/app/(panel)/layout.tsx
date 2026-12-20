@@ -46,14 +46,14 @@ async function billingBanner(db: Ctx["db"], vendor: Ctx["vendor"]) {
     const total = open.reduce((s, i) => s + i.total, 0);
     const late = open.some((i) => i.status === "OVERDUE");
     return (
-      <Notice tone={late ? "error" : "warning"}>
+      <Notice tone={late ? "error" : "warning"} className="print:hidden">
         {late ? `Payment overdue: ${taka(total)}. Pay now to keep using Followy.` : `Invoice ${open[0]!.number} for ${taka(total)} is due by ${shortDate(open[0]!.dueAt)}.`}{" "}
         <Link href="/billing" className="font-semibold underline">Pay by bank transfer</Link>
       </Notice>
     );
   }
   if (vendor.status === "TRIAL" && vendor.trialEndsAt && vendor.trialEndsAt.getTime() - now < 3 * 86_400_000 && vendor.trialEndsAt.getTime() > now) {
-    return <Notice tone="info">Your free trial ends on {shortDate(vendor.trialEndsAt)}. Your first invoice comes then. <Link href="/billing" className="font-semibold underline">See billing</Link></Notice>;
+    return <Notice tone="info" className="print:hidden">Your free trial ends on {shortDate(vendor.trialEndsAt)}. Your first invoice comes then. <Link href="/billing" className="font-semibold underline">See billing</Link></Notice>;
   }
   return null;
 }
