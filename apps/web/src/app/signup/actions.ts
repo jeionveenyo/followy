@@ -16,6 +16,7 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
   if (!email) return "Enter a valid email.";
   if (text("phone") && !phone) return "Enter a valid Bangladeshi mobile number.";
   if (password.length < 8) return "Use a password of at least 8 characters.";
+  if (form.get("terms") !== "on") return "Please accept the terms to continue.";
 
   const db = baseClient("vendor");
   const [taken] = await db.$queryRaw<{ id: string }[]>`SELECT id FROM auth_find_user(${email})`;
@@ -28,7 +29,7 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
     email,
     phone,
     passwordHash: await hashPassword(password),
-    trialDays: settings?.trialDays ?? 14,
+    trialDays: settings?.trialDays ?? 7,
   });
 
   redirect(`${process.env.NEXT_PUBLIC_VENDOR_URL}/login?welcome=1`);

@@ -13,9 +13,10 @@ export function SignupForm({ action }: Props) {
       <Field label="Email"><Input name="email" type="email" required autoComplete="email" /></Field>
       <Field label="Mobile number (optional)"><Input name="phone" inputMode="tel" placeholder="01XXXXXXXXX" /></Field>
       <Field label="Password"><Input name="password" type="password" required minLength={8} autoComplete="new-password" /></Field>
-      {error && <p role="alert" className="font-medium text-[#B42318]">{error}</p>}
+      <label className="flex items-start gap-2 text-sm text-body"><input type="checkbox" name="terms" required className="mt-0.5 size-4 accent-teal" /> <span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy policy</a>.</span></label>
+      {error && <p role="alert" className="m-0 font-medium text-coral-text">{error}</p>}
       <Button disabled={pending}>{pending ? "Creating your account…" : "Start free trial"}</Button>
-      <p className="text-center text-xs text-muted">14 days free. No card needed.</p>
+      <p className="m-0 text-center text-xs text-muted">7 days free. No card needed. Then pay monthly by bank transfer.</p>
     </form>
   );
 }
