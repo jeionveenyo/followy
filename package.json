@@ -1,0 +1,23 @@
+{
+  "name": "followy",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@followy/web",
+    "dev:vendor": "turbo run dev --filter=@followy/vendor",
+    "dev:admin": "turbo run dev --filter=@followy/admin",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:up": "docker compose up -d",
+    "db:generate": "pnpm --filter @followy/db generate",
+    "db:migrate": "pnpm --filter @followy/db migrate",
+    "db:seed": "pnpm --filter @followy/db seed",
+    "db:studio": "pnpm --filter @followy/db studio",
+    "db:roles": "pnpm --filter @followy/db roles"
+  },
+  "devDependencies": {
+    "turbo": "^2"
+  }
+}

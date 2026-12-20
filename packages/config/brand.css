@@ -1,0 +1,45 @@
+/*
+ * Followy brand tokens, shared by all three apps.
+ * Import after `@import "tailwindcss";` in each app's globals.css.
+ * Use as Tailwind classes: bg-teal, text-ink, bg-sand, text-coral, bg-amber ...
+ */
+@theme {
+  --color-teal: #0e7c6b;      /* Loyal Teal: primary actions, links */
+  --color-teal-dark: #0a5f52;
+  --color-teal-soft: #d7efea;
+  --color-coral: #ff6b5b;     /* Coral Pulse: alerts, overdue timers */
+  --color-coral-soft: #ffe4e0;
+  --color-amber: #f5b841;     /* VIP Amber: priority badges */
+  --color-amber-soft: #fdf1d6;
+  --color-ink: #13212e;       /* Ink: text, side menu */
+  --color-ink-2: #22344a;
+  --color-sand: #f7f3ec;      /* Sand: page background */
+  --color-line: #e6dfd3;      /* card borders */
+  --color-muted: #64748b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+
+/* Data tables: sticky header row, compact cells. */
+.data-table th,
+.data-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+  vertical-align: top;
+}
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fbf8f3;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}

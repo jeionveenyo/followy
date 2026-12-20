@@ -1,0 +1,9 @@
+{
+  "name": "@followy/config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./brand.css": "./brand.css"
+  }
+}
