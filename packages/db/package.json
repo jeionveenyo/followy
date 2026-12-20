@@ -14,7 +14,9 @@
     "studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "roles": "tsx scripts/set-role-passwords.ts"
+    "roles": "tsx scripts/set-role-passwords.ts",
+    "owner:invite": "tsx scripts/owner-invite.ts",
+    "billing:run": "tsx scripts/run-billing.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

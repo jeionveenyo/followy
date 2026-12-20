@@ -2,10 +2,10 @@
  * Business rules in one place, so they are easy to find and change.
  * Pure functions only: no database access here.
  */
-import type { OrderStatus, Outcome, TaskReason } from "@followy/db";
+import type { Channel, OrderStatus, Outcome, TaskReason } from "@followy/db";
 
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+export const HOUR = 60 * 60 * 1000;
+export const DAY = 24 * HOUR;
 
 /** When to follow up automatically after something happens. */
 export const AUTO_FOLLOW_UP = {
@@ -27,6 +27,66 @@ export function followUpForDecision(status: OrderStatus) {
 
 export function followUpForOutcome(outcome: Outcome) {
   return outcome === "NO_ANSWER" || outcome === "BUSY" ? AUTO_FOLLOW_UP.noAnswer : null;
+}
+
+export type NextFollowUp = { reason: TaskReason; after: number; label: string };
+
+/**
+ * After an Update (popup), which single follow-up comes next.
+ * Order matters: a returned order beats a new order, and so on.
+ */
+export function nextFollowUpAfterUpdate(input: {
+  decided: Array<Exclude<OrderStatus, "PENDING">>;
+  addedOrders: number;
+  outcome: Outcome;
+}): NextFollowUp | null {
+  const { decided, addedOrders, outcome } = input;
+  if (decided.includes("RETURNED")) return { reason: "ASK_WHY", after: DAY, label: "Ask why the order was returned" };
+  if (decided.includes("CANCELLED")) return { reason: "ASK_WHY", after: DAY, label: "Ask why the order was cancelled" };
+  if (addedOrders > 0 || outcome === "ORDERED") return { reason: "DELIVERY_CHECK", after: 3 * DAY, label: "Delivery check for the new order" };
+  if (decided.includes("DELIVERED")) return { reason: "FEEDBACK", after: 7 * DAY, label: "Feedback call and next offer" };
+  if (outcome === "NO_ANSWER" || outcome === "BUSY") return { reason: "RETRY", after: 3 * HOUR, label: "Try again: no answer" };
+  if (outcome === "CALL_BACK_LATER") return { reason: "MANUAL", after: DAY, label: "Customer asked to call later" };
+  if (outcome === "COMPLAINT") return { reason: "MANUAL", after: DAY, label: "Follow up on the complaint" };
+  return null;
+}
+
+/** Ordering for Today's call list. */
+export const ORDER_DECISION_AFTER_DAYS = 2;
+
+/**
+ * How to contact a customer who is in Today's call list without a set time
+ * (AI pick): call when something needs a decision, otherwise a cheaper SMS or
+ * email for win-backs.
+ */
+export function suggestChannel(c: {
+  hasPhone: boolean;
+  hasEmail: boolean;
+  dueTask: boolean;
+  pendingOrders: number;
+  totalOrders: number;
+  daysSinceLastPurchase: number | null;
+  priorityName?: string | null;
+}): Channel {
+  if (!c.hasPhone) return "EMAIL";
+  if (c.dueTask || c.pendingOrders > 0) return "CALL";
+  if (c.priorityName === "Priority" || c.priorityName === "Special") return "CALL";
+  if (c.totalOrders <= 1) return c.hasEmail ? "EMAIL" : "SMS";
+  if ((c.daysSinceLastPurchase ?? 0) >= 90) return "SMS";
+  return "CALL";
+}
+
+/**
+ * Suggest a better Priority Level from the order history (shown as a hint in
+ * the Update popup; the agent decides).
+ */
+export function suggestPriority(s: { delivered: number; returned: number; cancelled: number; deliveredAmount: number }): string | null {
+  const closed = s.delivered + s.returned + s.cancelled;
+  if (s.delivered === 0 && s.returned + s.cancelled >= 3) return "Fake";
+  if (s.returned >= 2 && closed > 0 && (s.returned + s.cancelled) / closed >= 0.3) return "Alert";
+  if (s.delivered >= 8 && s.deliveredAmount >= 30000) return "Priority";
+  if (s.delivered >= 5) return "Special";
+  return null;
 }
 
 export type DeliveryRating = "AWESOME" | "AVERAGE" | "ALERT" | "NEW";
@@ -59,3 +119,17 @@ export const DEFAULT_PRIORITY_LEVELS = [
 ];
 
 export const DEFAULT_COURIERS = ["Pathao", "RedX", "Steadfast"];
+
+/** Order number shown in the UI. */
+export function orderLabel(number: number): string {
+  return `#${number}`;
+}
+
+/** Agent rights the brand admin can switch on (Agents page). */
+export const PERMISSIONS = {
+  /** See every customer, not only the ones assigned to them. */
+  allCustomers: "customers.all",
+  export: "customers.export",
+  delete: "customers.delete",
+  assign: "customers.assign",
+} as const;

@@ -1,15 +1,17 @@
 /**
  * Orders and the customer's cached totals.
  * A new order starts PENDING; an agent later marks it delivered, returned or
- * cancelled. Each step schedules the next automatic follow-up.
+ * cancelled. Pass `schedule: false` when the caller decides the next
+ * follow-up itself (the Update popup does).
  */
-import type { OrderStatus, VendorDb } from "@followy/db";
+import type { OrderStatus, VendorDb, VendorKey } from "@followy/db";
 import { AUTO_FOLLOW_UP, followUpForDecision } from "./rules.ts";
 import { scheduleTask } from "./tasks.ts";
 
 export type NewOrderInput = {
   customerId: string;
   amount: number;
+  products?: string | null;
   reference?: string | null;
   orderedAt?: Date;
   courierId?: string | null;
@@ -17,12 +19,36 @@ export type NewOrderInput = {
   createdById?: string | null;
 };
 
-export async function addOrder(db: VendorDb, vendorId: string, input: NewOrderInput) {
-  if (!Number.isInteger(input.amount) || input.amount < 0) throw new Error("Amount must be a whole number of Taka.");
-  const order = await db.order.create({
-    data: { vendorId, status: "PENDING", ...input },
-  });
-  await scheduleTask(db, vendorId, input.customerId, AUTO_FOLLOW_UP.newOrder);
+export class OrderInputError extends Error {}
+
+async function nextOrderNumber(db: VendorDb): Promise<number> {
+  const last = await db.order.findFirst({ orderBy: { number: "desc" }, select: { number: true } });
+  return (last?.number ?? 5000) + 1;
+}
+
+export async function addOrder(
+  db: VendorDb,
+  key: VendorKey,
+  vendorId: string,
+  input: NewOrderInput,
+  options: { schedule?: boolean } = {},
+) {
+  if (!Number.isInteger(input.amount) || input.amount <= 0) throw new OrderInputError("Order amount must be a whole number of Taka above 0.");
+  const { products, ...rest } = input;
+  let order;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      order = await db.order.create({
+        data: { vendorId, status: "PENDING", number: await nextOrderNumber(db), productsEnc: key.encrypt(products), ...rest },
+      });
+      break;
+    } catch (error) {
+      // Two agents adding an order at the same moment: take the next number.
+      if (attempt < 3 && (error as { code?: string }).code === "P2002") continue;
+      throw error;
+    }
+  }
+  if (options.schedule !== false) await scheduleTask(db, vendorId, input.customerId, AUTO_FOLLOW_UP.newOrder);
   await recalcCustomer(db, input.customerId);
   return order;
 }
@@ -31,15 +57,41 @@ export async function decideOrder(
   db: VendorDb,
   vendorId: string,
   orderId: string,
-  status: Exclude<OrderStatus, "PENDING">,
-  delivery?: { courierId?: string | null; consignmentId?: string | null; deliveryDate?: Date | null },
+  status: OrderStatus,
+  delivery: { courierId?: string | null; consignmentId?: string | null; deliveryDate?: Date | null } = {},
+  options: { schedule?: boolean } = {},
 ) {
   const order = await db.order.update({
     where: { id: orderId },
-    data: { status, decidedAt: new Date(), ...delivery },
+    data: {
+      status,
+      decidedAt: status === "PENDING" ? null : new Date(),
+      ...(status === "DELIVERED" && !delivery.deliveryDate ? { deliveryDate: new Date() } : {}),
+      ...delivery,
+    },
   });
-  const next = followUpForDecision(status);
-  if (next) await scheduleTask(db, vendorId, order.customerId, next);
+  const next = status === "PENDING" ? null : followUpForDecision(status);
+  if (next && options.schedule !== false) await scheduleTask(db, vendorId, order.customerId, next);
+  await recalcCustomer(db, order.customerId);
+  return order;
+}
+
+/** Logistics record on an order: courier, consignment, sent and delivered dates. */
+export async function saveLogistics(
+  db: VendorDb,
+  orderId: string,
+  input: { courierId: string | null; consignmentId: string | null; sentAt: Date | null; deliveryDate: Date | null; userId: string },
+) {
+  const order = await db.order.update({
+    where: { id: orderId },
+    data: {
+      courierId: input.courierId,
+      consignmentId: input.consignmentId,
+      sentAt: input.sentAt,
+      deliveryDate: input.deliveryDate,
+      logisticsById: input.userId,
+    },
+  });
   await recalcCustomer(db, order.customerId);
   return order;
 }

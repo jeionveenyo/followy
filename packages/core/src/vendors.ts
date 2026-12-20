@@ -28,6 +28,7 @@ export async function createVendorWorkspace(input: SignupInput) {
       contactEmail: email,
       contactPhone: input.phone || null,
       status: "TRIAL",
+      activatedAt: new Date(),
       trialEndsAt: new Date(Date.now() + input.trialDays * 24 * 60 * 60 * 1000),
       wrappedDataKey: createWrappedDataKey(),
     },
