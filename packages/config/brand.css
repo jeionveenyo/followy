@@ -33,8 +33,10 @@ body {
   color: var(--color-ink);
 }
 
-a { color: var(--color-teal); }
-a:hover { color: var(--color-teal-dark); }
+@layer base {
+  a { color: var(--color-teal); }
+  a:hover { color: var(--color-teal-dark); }
+}
 
 /* Data tables (UI canvas ".t"): sticky header row, compact cells. */
 .data-table { border-collapse: separate; border-spacing: 0; width: 100%; }

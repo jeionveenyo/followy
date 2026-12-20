@@ -130,7 +130,6 @@ export function CustomersView(p: Props) {
           <div className="flex flex-wrap gap-2">
             {p.filters.today && p.canAssign && <button type="button" onClick={() => setAssign("pool")} className={buttonClass("soft", "sm")}>Assign list to an agent</button>}
             {p.canAssign && selIds.length > 0 && <button type="button" onClick={() => setAssign("selected")} className={buttonClass("primary", "sm")}>Assign {selIds.length} selected</button>}
-            {p.isAdmin && <Link href="/settings?tab=import" className={buttonClass("secondary", "sm")}>Import CSV/Excel</Link>}
             {p.canExport && <a href="/export/customers" className={buttonClass("secondary", "sm")}>Export</a>}
           </div>
         </div>
