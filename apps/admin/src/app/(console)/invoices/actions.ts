@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { approvePayment, markInvoicePaid, rejectPayment } from "@followy/core";
+import { approvePayment, markInvoicePaid, rejectPayment, voidInvoice as voidInvoiceCore } from "@followy/core";
 import { adminDb } from "@followy/db";
 import { requireOwner } from "@/lib/session";
 
@@ -30,6 +30,6 @@ export async function markPaid(invoiceId: string, reference: string) {
 
 export async function voidInvoice(invoiceId: string) {
   await requireOwner();
-  await adminDb().invoice.update({ where: { id: invoiceId }, data: { status: "VOID" } });
+  await voidInvoiceCore(adminDb(), invoiceId);
   refresh();
 }

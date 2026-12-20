@@ -88,8 +88,12 @@ export async function runBilling(db: PrismaClient, now = new Date()) {
     // 1. New invoices (not while suspended: they can't use Followy then).
     if (v.trialEndsAt && v.status !== "SUSPENDED") {
       const have = new Set(v.invoices.map((i) => i.periodStart.getTime()));
-      for (const start of periodStarts(v.trialEndsAt, now)) {
-        if (have.has(start.getTime())) continue;
+      // Bill the current period only. The job runs every hour, so nothing is
+      // skipped in normal use, and periods that passed while the vendor was
+      // suspended are never billed afterwards.
+      const current = periodStarts(v.trialEndsAt, now).at(-1);
+      const toBill = current && !have.has(current.getTime()) ? [current] : [];
+      for (const start of toBill) {
         const agents = usage.get(v.id)?.agentCount ?? 0;
         const invoice = await db.invoice.create({
           data: {
@@ -101,7 +105,8 @@ export async function runBilling(db: PrismaClient, now = new Date()) {
             perAgentFee: settings.perAgentFee,
             agentCount: agents,
             total: monthlyFee(settings, agents),
-            dueAt: new Date(start.getTime() + settings.payDays * DAY),
+            // Always give the full payment window from the day the invoice is issued.
+            dueAt: new Date(Math.max(start.getTime(), now.getTime()) + settings.payDays * DAY),
             status: "DUE",
           },
         });
@@ -166,6 +171,30 @@ export async function rejectPayment(db: PrismaClient, submissionId: string, reas
     where: { id: submissionId },
     data: { status: "REJECTED", reviewNote: reason.trim() || "Payment could not be verified.", reviewedAt: new Date() },
   });
+}
+
+/** Owner cancels an invoice (e.g. billed by mistake). Turns access back on if nothing else is overdue. */
+export async function voidInvoice(db: PrismaClient, invoiceId: string) {
+  const inv = await db.invoice.update({ where: { id: invoiceId }, data: { status: "VOID" } });
+  await db.paymentSubmission.updateMany({
+    where: { invoiceId, status: "SUBMITTED" },
+    data: { status: "REJECTED", reviewNote: "This invoice was cancelled.", reviewedAt: new Date() },
+  });
+  await reactivateIfClear(db, inv.vendorId);
+}
+
+/**
+ * Owner turns a suspended vendor back on by hand before they pay. Unpaid
+ * invoices get a fresh payment window, so the hourly billing job doesn't
+ * suspend them again straight away.
+ */
+export async function resumeVendor(db: PrismaClient, vendorId: string, now = new Date()) {
+  const settings = await getSettings(db);
+  await db.invoice.updateMany({
+    where: { vendorId, status: "OVERDUE" },
+    data: { status: "DUE", dueAt: new Date(now.getTime() + settings.payDays * DAY) },
+  });
+  await db.vendor.update({ where: { id: vendorId }, data: { status: "ACTIVE" } });
 }
 
 /** Owner marks an invoice paid without a screenshot (e.g. paid in cash). */

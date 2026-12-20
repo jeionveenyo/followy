@@ -13,7 +13,6 @@ const FEATURES = [
   ["Voice to notes", "Record the call in Bangla or English. AI saves a short summary, the mood and what to say next time."],
   ["Timers that turn red", "Set the time the customer asked for. When it comes, the button turns red. Birthdays included."],
   ["Today's call list", "One button shows who to call, SMS or email today, with an Update button on each."],
-  ["Bulk assign", "Pick an agent, type a number, and that many customers land on their dashboard."],
   ["Team access control", "Decide what each agent can see, export or delete. Track calls, misses and orders."],
 ];
 
@@ -47,7 +46,7 @@ export default async function LandingPage() {
     <div className="text-base leading-relaxed text-ink">
       <SiteHeader home />
       <main>
-        <section className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-6 pt-[72px] pb-14">
+        <section className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-6 pt-10 pb-8 md:pt-12">
           <div className="min-w-0 flex-[1_1_440px]">
             <div className="inline-block rounded-full bg-teal-soft px-3 py-1.5 text-sm font-semibold text-teal-dark">Customer retention for e-commerce brands</div>
             <h1 className="font-display mt-[18px] mb-0 text-[38px] leading-[1.1] font-extrabold tracking-[-0.02em] md:text-[54px]">Turn one-time buyers into repeat customers</h1>
@@ -72,9 +71,9 @@ export default async function LandingPage() {
         </section>
 
         <section id="features" className="border-y border-line bg-white">
-          <div className="mx-auto max-w-[1200px] px-6 py-[72px]">
+          <div className="mx-auto max-w-[1200px] px-6 py-10 md:py-12">
             <h2 className="font-display m-0 max-w-[640px] text-[30px] leading-tight font-bold md:text-4xl">Everything you need to bring customers back</h2>
-            <div className="mt-9 grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
+            <div className="mt-6 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
               {FEATURES.map(([t, d]) => (
                 <div key={t} className="rounded-[14px] border border-line p-[22px]"><h3 className="m-0 text-[19px] font-bold">{t}</h3><p className="mt-2 mb-0 text-[#475569]">{d}</p></div>
               ))}
@@ -82,7 +81,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="privacy" className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-6 py-[72px]">
+        <section id="privacy" className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-6 py-10 md:py-12">
           <div className="min-w-0 flex-[1_1_420px]">
             <h2 className="font-display m-0 text-[30px] leading-tight font-bold md:text-4xl">Your customer list stays yours. Not even we can see it.</h2>
             <p className="mt-3.5 mb-0 text-lg text-[#475569]">Followy only collects your subscription fee. We never sell, share or look at your customers.</p>
@@ -95,7 +94,7 @@ export default async function LandingPage() {
         </section>
 
         <section id="pricing" className="bg-ink text-[#E9E3D8]">
-          <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-6 py-[72px]">
+          <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-6 py-10 md:py-12">
             <div className="min-w-0 flex-[1_1_420px]">
               <h2 className="font-display m-0 text-[30px] font-bold text-white md:text-4xl">One simple plan</h2>
               <p className="mt-2.5 mb-0 text-lg text-[#94A3B8]">Every feature included. You only pay more when you add agents.</p>
@@ -110,15 +109,15 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="faq" className="mx-auto max-w-[820px] px-6 py-[72px]">
+        <section id="faq" className="mx-auto max-w-[820px] px-6 py-10 md:py-12">
           <h2 className="font-display mt-0 mb-4 text-[30px] font-bold md:text-4xl">Questions</h2>
           {FAQ.map(([q, a]) => (
             <details key={q} className="border-b border-line"><summary className="cursor-pointer list-none py-4 font-semibold">{q}</summary><p className="mt-0 mb-4 text-[#475569]">{a}</p></details>
           ))}
         </section>
 
-        <section className="mx-auto mb-[72px] max-w-[1200px] px-6">
-          <div className="flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-teal px-8 py-12 text-white">
+        <section className="mx-auto mb-10 max-w-[1200px] px-6 md:mb-12">
+          <div className="flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-teal px-8 py-8 text-white">
             <div><h2 className="font-display m-0 text-[28px] leading-tight font-bold md:text-[32px]">Start bringing customers back today</h2><p className="mt-2 mb-0 text-teal-soft">{trialDays} days free. No card needed.</p></div>
             <Link href="/signup" className="rounded-xl bg-white px-6 py-3.5 font-bold text-teal no-underline">Start free trial</Link>
           </div>

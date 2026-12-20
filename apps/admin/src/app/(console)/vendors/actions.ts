@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@followy/auth";
-import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings } from "@followy/core";
+import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings, resumeVendor } from "@followy/core";
 import { adminDb, createWrappedDataKey, type VendorStatus } from "@followy/db";
 import { requireOwner } from "@/lib/session";
 
@@ -44,7 +44,8 @@ export async function addVendor(_prev: AddVendorState, form: FormData): Promise<
 
 export async function setVendorStatus(vendorId: string, status: VendorStatus) {
   await requireOwner();
-  await adminDb().vendor.update({ where: { id: vendorId }, data: { status } });
+  if (status === "ACTIVE") await resumeVendor(adminDb(), vendorId);
+  else await adminDb().vendor.update({ where: { id: vendorId }, data: { status } });
   revalidatePath(`/vendors/${vendorId}`);
   revalidatePath("/vendors");
 }

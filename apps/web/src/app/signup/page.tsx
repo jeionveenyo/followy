@@ -9,7 +9,7 @@ export default function SignupPage() {
   return (
     <>
       <SiteHeader />
-      <main className="flex justify-center p-4 py-12">
+      <main className="flex justify-center p-4 py-8">
         <div className="flex w-full max-w-[520px] flex-col gap-5 rounded-2xl border border-line bg-white p-8">
           <div>
             <h1 className="text-2xl font-bold">Start your free trial</h1>

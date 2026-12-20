@@ -19,7 +19,7 @@ export function VendorActions({ id, name, status, canExtend }: Props) {
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex flex-wrap gap-2">
         {status === "SUSPENDED" || status === "CANCELLED" ? (
-          <Button disabled={pending} onClick={() => start(async () => { await setVendorStatus(id, "ACTIVE"); setMsg({ tone: "success", text: "Access turned back on." }); })}>Turn access on</Button>
+          <Button disabled={pending} onClick={() => start(async () => { await setVendorStatus(id, "ACTIVE"); setMsg({ tone: "success", text: "Access turned back on. Unpaid invoices get a fresh payment window before the account can be paused again." }); })}>Turn access on</Button>
         ) : (
           <Button variant="secondary" disabled={pending} onClick={() => start(async () => { await setVendorStatus(id, "SUSPENDED"); setMsg({ tone: "success", text: "Vendor suspended. Their team can only open Billing." }); })}>Suspend</Button>
         )}
