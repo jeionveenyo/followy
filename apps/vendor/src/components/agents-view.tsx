@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { PERMISSIONS } from "@followy/core";
+import { PERMISSIONS } from "@followy/core/rules";
 import { Button, Chip, Field, Input, Modal, Notice, Select, StatGrid, StatTile, buttonClass, num } from "@followy/ui";
 import { addAgent, resetPassword, setActive, setPermission } from "@/app/(panel)/agents/actions";
 import { Toast } from "./toast";
