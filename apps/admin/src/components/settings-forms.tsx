@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { Button, Card, CardTitle, Field, Input, Notice } from "@followy/ui";
+import { useActionState, useEffect, useRef } from "react";
+import { Button, Card, CardTitle, Field, Input, Notice, keepInputs } from "@followy/ui";
 import { changePassword, saveSettings, type FormState } from "@/app/(console)/settings/actions";
 
 type S = {
@@ -11,7 +11,7 @@ type S = {
 export function SettingsForm({ s }: { s: S }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveSettings, {});
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={keepInputs(action)} className="flex flex-col gap-4">
       <Card className="flex flex-col gap-3">
         <CardTitle>Plan and billing</CardTitle>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -42,10 +42,12 @@ export function SettingsForm({ s }: { s: S }) {
 
 export function PasswordForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(changePassword, {});
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state.ok) form.current?.reset(); }, [state]);
   return (
     <Card className="flex flex-col gap-3">
       <CardTitle>Your password</CardTitle>
-      <form action={action} className="grid gap-3 sm:grid-cols-3">
+      <form ref={form} onSubmit={keepInputs(action)} className="grid gap-3 sm:grid-cols-3">
         <Field label="Current password"><Input name="current" type="password" autoComplete="current-password" required /></Field>
         <Field label="New password (10+ characters)"><Input name="next" type="password" autoComplete="new-password" minLength={10} required /></Field>
         <Field label="New password again"><Input name="confirm" type="password" autoComplete="new-password" minLength={10} required /></Field>

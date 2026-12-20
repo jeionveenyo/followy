@@ -1,13 +1,13 @@
 "use client";
 import { useActionState } from "react";
-import { Button, Field, Input, Notice, Textarea } from "@followy/ui";
+import { Button, Field, Input, Notice, Textarea, keepInputs } from "@followy/ui";
 import { submitPayment, type PayState } from "@/app/(panel)/billing/actions";
 
 export function PayForm({ invoiceId, today }: { invoiceId: string; today: string }) {
   const [state, action, pending] = useActionState<PayState, FormData>(submitPayment, {});
   if (state.ok) return <Notice>{state.ok}</Notice>;
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={keepInputs(action)} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="invoiceId" value={invoiceId} />
       <Field label="Transaction / reference no.">
         <Input name="reference" required maxLength={120} placeholder="e.g. FT2612200123" />

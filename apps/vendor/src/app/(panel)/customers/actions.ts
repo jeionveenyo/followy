@@ -45,7 +45,7 @@ export async function loadUpdateData(customerId: string) {
     reason: (lastFollowUp && key.decrypt(lastFollowUp.suggestionEnc)) || nextCallSuggestion(customer.lastMood, snapshot),
     priorityHint: hint,
     pending: pending.map((o) => ({ id: o.id, label: orderLabel(o.number), amount: o.amount, orderedAt: o.orderedAt.toISOString(), courierId: o.courierId, products: key.decrypt(o.productsEnc) })),
-    summary: `${customer.totalOrders} orders · ${customer.deliveredOrders} delivered · ${customer.returnedOrders} returned · ${customer.cancelledOrders} cancelled · Delivery rating: ${
+    summary: `${customer.totalOrders} ${customer.totalOrders === 1 ? "order" : "orders"} · ${customer.deliveredOrders} delivered · ${customer.returnedOrders} returned · ${customer.cancelledOrders} cancelled · Delivery rating: ${
       { AWESOME: "Awesome", AVERAGE: "Average", ALERT: "Alert", NEW: "New" }[deliveryRating(customer.deliveredOrders, customer.returnedOrders)]
     }`,
   };

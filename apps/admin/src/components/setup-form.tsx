@@ -1,12 +1,12 @@
 "use client";
 import { useActionState } from "react";
-import { Button, Field, Input } from "@followy/ui";
+import { Button, Field, Input, keepInputs } from "@followy/ui";
 import { setupPassword } from "@/app/setup/actions";
 
 export function SetupForm({ token }: { token: string }) {
   const [error, action, pending] = useActionState(setupPassword, null);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={keepInputs(action)} className="flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <Field label="New password (at least 10 characters)"><Input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
       <Field label="Type it again"><Input name="confirm" type="password" autoComplete="new-password" minLength={10} required /></Field>

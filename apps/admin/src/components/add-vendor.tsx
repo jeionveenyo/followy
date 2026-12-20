@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Button, Field, Input, Modal, Notice } from "@followy/ui";
+import { Button, Field, Input, Modal, Notice, keepInputs } from "@followy/ui";
 import { addVendor, type AddVendorState } from "@/app/(console)/vendors/actions";
 
 export function AddVendorButton({ trialDays, vendorUrl }: { trialDays: number; vendorUrl: string }) {
@@ -32,7 +32,7 @@ function AddVendorModal({ trialDays, vendorUrl, onClose }: { trialDays: number; 
   }
   return (
     <Modal title="Give a vendor access" subtitle={`The free trial starts today. Default ${trialDays} days.`} onClose={onClose}>
-      <form action={action} className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={keepInputs(action)} className="grid gap-3 sm:grid-cols-2">
         <Field label="Brand name" className="sm:col-span-2"><Input name="name" required maxLength={80} /></Field>
         <Field label="Admin's name"><Input name="adminName" required maxLength={80} /></Field>
         <Field label="Admin's email"><Input name="email" type="email" required /></Field>
