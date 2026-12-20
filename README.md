@@ -8,9 +8,9 @@ panel, and the software owner manages vendors and billing in the owner console.
 
 | App | Folder | Local URL | Production | Who uses it |
 | --- | --- | --- | --- | --- |
-| Public site | `apps/web` | http://localhost:3000 | followy.cc | Visitors: landing page, free-trial signup |
-| Vendor panel | `apps/vendor` | http://localhost:3001 | app.followy.cc | Brand admins and their agents |
-| Owner console | `apps/admin` | http://localhost:3002 | admin.followy.cc | The software owner (super admin) |
+| Public site | `apps/web` | http://localhost:3000 | followy.veenyo.com | Visitors: landing page, free-trial signup |
+| Vendor panel | `apps/vendor` | http://localhost:3001 | app.followy.veenyo.com | Brand admins and their agents |
+| Owner console | `apps/admin` | http://localhost:3002 | admin.followy.veenyo.com | The software owner (super admin) |
 
 Each app is its own Next.js project with its own pages, sign-in cookie and
 database login. They share code only through the packages below.
@@ -110,3 +110,7 @@ apps/vendor/src
 
 Update popup (log call, voice note, decide orders), AI summaries, bulk assign,
 reports, settings pages, invoices, payments, deployment. See the issue list.
+
+## Production
+
+See [deploy/README.md](deploy/README.md) for the server, DNS and how to deploy a new version.
