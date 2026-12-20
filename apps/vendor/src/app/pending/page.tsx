@@ -12,7 +12,7 @@ export default async function PendingPage() {
   return (
     <AuthBackdrop>
     <div className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
-      <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-2xl border border-white/40 bg-white/50 p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,.5)]">
+      <div className="flex w-full max-w-[480px] flex-col gap-3 auth-glass rounded-2xl p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,.5)]">
         <div className="mx-auto"><FollowyLogo height={34} /></div>
         <div className="mx-auto rounded-full bg-amber-soft px-3 py-1 text-sm font-semibold text-amber-text">Under review</div>
         <h1 className="m-0 text-2xl font-bold">Thank you, {user.name.split(" ")[0]}!</h1>

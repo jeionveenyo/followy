@@ -74,3 +74,41 @@ select, input, textarea { font: inherit; }
 
 @keyframes rec-pulse { from { opacity: 1; } to { opacity: 0.4; } }
 .rec-pulse { animation: rec-pulse 1s ease-in-out infinite alternate; }
+
+/* See-through login / sign-up boxes over the vortex (auth pages only).
+   Unlayered, so these win over Tailwind utilities. Text stays solid. */
+.auth-glass {
+  background-color: rgb(255 255 255 / 0.5);
+  border: 1px solid rgb(255 255 255 / 0.4);
+}
+.auth-glass input:not([type="checkbox"]):not([type="hidden"]),
+.auth-glass textarea,
+.auth-glass select {
+  background-color: rgb(255 255 255 / 0.15);
+  border: 1.5px solid var(--color-ink, #13212e);
+  color: var(--color-ink, #13212e);
+}
+.auth-glass input::placeholder { color: rgb(19 33 46 / 0.6); }
+.auth-glass input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink, #13212e);
+  transition: background-color 9999s ease-out 0s;
+}
+.auth-glass button,
+.auth-glass a.bg-teal {
+  background-color: rgb(255 255 255 / 0.15);
+  border: 1.5px solid var(--color-ink, #13212e);
+  color: var(--color-ink, #13212e);
+}
+.auth-glass button.bg-teal,
+.auth-glass a.bg-teal {
+  background-color: rgb(14 124 107 / 0.5);
+  color: #fff;
+}
+.auth-glass button.bg-teal:hover:not(:disabled),
+.auth-glass a.bg-teal:hover { background-color: rgb(14 124 107 / 0.7); }
+.auth-glass { color: var(--color-ink, #13212e); }
+.auth-glass .text-muted,
+.auth-glass .text-body,
+.auth-glass label { color: #1c2d3d; }
+.auth-glass a.text-teal,
+.auth-glass .text-teal { color: #08564a; }
