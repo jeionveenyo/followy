@@ -1,38 +1,41 @@
-import { EmptyState, PageHeader, TableBox, relative } from "@followy/ui";
+import { endOfTodayDhaka, getSettingsForVendor } from "@/lib/data/agents";
 import { adminContext } from "@/lib/require-admin";
+import { AgentsView } from "@/components/agents-view";
 
 export const metadata = { title: "Agents" };
 
 export default async function AgentsPage() {
   const { db } = await adminContext();
-  const agents = await db.user.findMany({
-    where: { role: "AGENT" },
-    orderBy: { name: "asc" },
-    include: { _count: { select: { tasksAssigned: { where: { status: "OPEN" } }, followUps: true } } },
-  });
+  const now = new Date();
+  const dayStart = new Date(endOfTodayDhaka(now).getTime() - 86_400_000 + 1);
+  const [agents, settings, calls, orders, missed, assigned, moods] = await Promise.all([
+    db.user.findMany({ where: { role: "AGENT" }, orderBy: [{ active: "desc" }, { name: "asc" }] }),
+    getSettingsForVendor(db),
+    db.followUp.groupBy({ by: ["agentId"], where: { createdAt: { gte: dayStart }, outcome: { not: "NOTE" } }, _count: true }),
+    db.order.groupBy({ by: ["createdById"], where: { createdAt: { gte: dayStart } }, _count: true }),
+    db.task.groupBy({ by: ["assignedToId"], where: { status: "OPEN", dueAt: { lte: now } }, _count: true }),
+    db.customer.groupBy({ by: ["assignedToId"], _count: true }),
+    db.followUp.groupBy({ by: ["agentId", "mood"], where: { createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) }, mood: { not: null } }, _count: true }),
+  ]);
+  const count = (rows: Array<{ _count: number } & Record<string, unknown>>, field: string, id: string) => rows.find((r) => r[field] === id)?._count ?? 0;
+  const moodOf = (id: string) => {
+    const mine = moods.filter((m) => m.agentId === id).sort((a, b) => b._count - a._count);
+    if (!mine.length) return "—";
+    const top = mine[0]!.mood!;
+    return top === "HAPPY" ? "Mostly happy" : top === "NEUTRAL" ? "Mixed" : "Often upset";
+  };
   return (
-    <>
-      <PageHeader title="Agents" subtitle="Your team, their open follow-ups and access. Each active agent adds ৳200 a month." />
-      {agents.length === 0 ? (
-        <EmptyState>No agents yet.</EmptyState>
-      ) : (
-        <TableBox minWidth={760}>
-          <thead><tr><th>Name</th><th>Email</th><th>Open follow-ups</th><th>Logged contacts</th><th>Last login</th><th>Status</th></tr></thead>
-          <tbody>
-            {agents.map((a) => (
-              <tr key={a.id}>
-                <th scope="row">{a.name}</th>
-                <td>{a.email}</td>
-                <td>{a._count.tasksAssigned}</td>
-                <td>{a._count.followUps}</td>
-                <td>{relative(a.lastLoginAt)}</td>
-                <td>{a.active ? "Active" : "Disabled"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </TableBox>
-      )}
-      <p className="text-xs text-muted">Inviting agents and editing their access comes in a later step.</p>
-    </>
+    <AgentsView
+      baseFee={settings.baseFee}
+      perAgent={settings.perAgentFee}
+      agents={agents.map((a) => ({
+        id: a.id, name: a.name, email: a.email, active: a.active, permissions: a.permissions,
+        assigned: count(assigned, "assignedToId", a.id),
+        calls: count(calls, "agentId", a.id),
+        missed: count(missed, "assignedToId", a.id),
+        orders: count(orders, "createdById", a.id),
+        mood: moodOf(a.id),
+      }))}
+    />
   );
 }

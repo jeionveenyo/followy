@@ -12,6 +12,8 @@ export type SignupInput = {
   phone?: string | null;
   passwordHash: string;
   trialDays: number;
+  /** Website signups wait for the owner to approve; the trial starts then. */
+  pending?: boolean;
 };
 
 export async function createVendorWorkspace(input: SignupInput) {
@@ -27,8 +29,9 @@ export async function createVendorWorkspace(input: SignupInput) {
       slug,
       contactEmail: email,
       contactPhone: input.phone || null,
-      status: "TRIAL",
-      trialEndsAt: new Date(Date.now() + input.trialDays * 24 * 60 * 60 * 1000),
+      status: input.pending ? "PENDING" : "TRIAL",
+      activatedAt: new Date(),
+      trialEndsAt: input.pending ? null : new Date(Date.now() + input.trialDays * 24 * 60 * 60 * 1000),
       wrappedDataKey: createWrappedDataKey(),
     },
   });

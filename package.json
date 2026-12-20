@@ -15,7 +15,9 @@
     "db:migrate": "pnpm --filter @followy/db migrate",
     "db:seed": "pnpm --filter @followy/db seed",
     "db:studio": "pnpm --filter @followy/db studio",
-    "db:roles": "pnpm --filter @followy/db roles"
+    "db:roles": "pnpm --filter @followy/db roles",
+    "owner:invite": "pnpm --filter @followy/db owner:invite",
+    "billing:run": "pnpm --filter @followy/db billing:run"
   },
   "devDependencies": {
     "turbo": "^2"

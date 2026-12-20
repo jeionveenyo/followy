@@ -3,16 +3,16 @@
  * sent to the browser, so menus refer to icons by these names.
  */
 import {
-  BarChart3, Building2, CreditCard, FileText, LayoutDashboard, LogOut, Menu, Settings, UserCog, Users,
+  BarChart3, Building2, CreditCard, FileText, Headphones, LayoutDashboard, LogOut, Menu, Settings2, Users,
 } from "lucide-react";
 
 export const icons = {
   dashboard: LayoutDashboard,
   customers: Users,
-  agents: UserCog,
+  agents: Headphones,
   reports: BarChart3,
   billing: CreditCard,
-  settings: Settings,
+  settings: Settings2,
   vendors: Building2,
   invoices: FileText,
   logout: LogOut,

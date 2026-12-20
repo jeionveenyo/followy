@@ -12,7 +12,7 @@ const nav: NavItem[] = [
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const owner = await requireOwner();
   return (
-    <AppShell brand="followy owner" nav={nav} userLabel={`${owner.name} · Owner`} signOutAction={signOut}>
+    <AppShell subtitle="Owner console" nav={nav} userLabel={`${owner.name} · Owner`} signOutAction={signOut}>
       {children}
     </AppShell>
   );

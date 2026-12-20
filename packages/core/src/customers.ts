@@ -97,3 +97,48 @@ export async function findCustomerByContact(db: VendorDb, key: VendorKey, query:
   if (email) return db.customer.findFirst({ where: { emailHash: key.hash("email", email) } });
   return null;
 }
+
+export type CustomerDetailsInput = {
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  division?: string | null;
+  district?: string | null;
+};
+
+/**
+ * Edit a customer's details. A phone or email that already belongs to another
+ * customer is refused (one contact = one customer).
+ */
+export async function updateCustomerDetails(db: VendorDb, key: VendorKey, customerId: string, input: CustomerDetailsInput) {
+  const phone = normalizePhone(input.phone);
+  const email = normalizeEmail(input.email);
+  if (input.phone && !phone) throw new CustomerInputError("That phone number doesn't look right.");
+  if (input.email && !email) throw new CustomerInputError("That email doesn't look right.");
+  if (!phone && !email) throw new CustomerInputError("Keep at least a phone number or an email.");
+  if (!input.name.trim()) throw new CustomerInputError("Enter the customer's name.");
+  const phoneHash = key.hash("phone", phone);
+  const emailHash = key.hash("email", email);
+  const clash = await db.customer.findFirst({
+    where: {
+      id: { not: customerId },
+      OR: [phoneHash ? { phoneHash } : null, emailHash ? { emailHash } : null].filter((w) => w !== null),
+    },
+    select: { number: true },
+  });
+  if (clash) throw new CustomerInputError(`This phone or email already belongs to customer C-${clash.number}.`);
+  return db.customer.update({
+    where: { id: customerId },
+    data: {
+      nameEnc: key.encrypt(input.name.trim()),
+      phoneEnc: key.encrypt(phone),
+      emailEnc: key.encrypt(email),
+      phoneHash,
+      emailHash,
+      addressEnc: key.encrypt(input.address),
+      division: input.division || null,
+      district: input.district || null,
+    },
+  });
+}
