@@ -17,6 +17,9 @@ importers:
       '@followy/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@followy/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@followy/db':
         specifier: workspace:*
         version: link:../../packages/db
