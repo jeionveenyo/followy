@@ -15,7 +15,7 @@ export function LoginForm({ action }: Props) {
       <Field label="Password">
         <Input name="password" type="password" autoComplete="current-password" required />
       </Field>
-      {error && <p role="alert" className="text-sm font-medium text-[#B42318]">{error}</p>}
+      {error && <p role="alert" className="text-sm font-medium text-coral-text">{error}</p>}
       <Button disabled={pending}>{pending ? "Signing in…" : "Log in"}</Button>
     </form>
   );
