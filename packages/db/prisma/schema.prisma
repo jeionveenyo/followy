@@ -50,6 +50,8 @@ model OwnerSetupToken {
 }
 
 enum VendorStatus {
+  /// Signed up on the website, waiting for the owner to approve.
+  PENDING
   TRIAL
   ACTIVE
   SUSPENDED

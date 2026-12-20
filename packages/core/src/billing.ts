@@ -173,6 +173,15 @@ export async function rejectPayment(db: PrismaClient, submissionId: string, reas
   });
 }
 
+/** Owner approves a website signup: the free trial starts now. */
+export async function approveVendor(db: PrismaClient, vendorId: string, now = new Date()) {
+  const settings = await getSettings(db);
+  await db.vendor.update({
+    where: { id: vendorId, status: "PENDING" },
+    data: { status: "TRIAL", activatedAt: now, trialEndsAt: new Date(now.getTime() + settings.trialDays * DAY) },
+  });
+}
+
 /** Owner cancels an invoice (e.g. billed by mistake). Turns access back on if nothing else is overdue. */
 export async function voidInvoice(db: PrismaClient, invoiceId: string) {
   const inv = await db.invoice.update({ where: { id: invoiceId }, data: { status: "VOID" } });
@@ -206,7 +215,7 @@ export async function markInvoicePaid(db: PrismaClient, invoiceId: string, refer
   await reactivateIfClear(db, inv.vendorId);
 }
 
-export type BillingTone = "trial" | "paid" | "due" | "review" | "overdue" | "suspended";
+export type BillingTone = "pending" | "trial" | "paid" | "due" | "review" | "overdue" | "suspended";
 
 /** One label for a vendor's billing state, used by both the vendor and owner apps. */
 export function billingState(
@@ -215,6 +224,7 @@ export function billingState(
   submissions: Array<Pick<PaymentSubmission, "invoiceId" | "status">>,
   now = new Date(),
 ): { tone: BillingTone; label: string } {
+  if (vendor.status === "PENDING") return { tone: "pending", label: "Waiting for approval" };
   if (vendor.status === "SUSPENDED") return { tone: "suspended", label: "Suspended" };
   const open = invoices.filter((i) => i.status === "DUE" || i.status === "OVERDUE");
   const reviewing = new Set(submissions.filter((s) => s.status === "SUBMITTED").map((s) => s.invoiceId));
@@ -229,6 +239,7 @@ export function billingState(
 
 /** Colours for billing badges (brand palette). */
 export const BILLING_TONE_STYLE: Record<BillingTone, { bg: string; fg: string }> = {
+  pending: { bg: "#FCEBC2", fg: "#7A5410" },
   trial: { bg: "#E4E7EB", fg: "#13212E" },
   paid: { bg: "#D7EFEA", fg: "#0A5F52" },
   due: { bg: "#FCEBC2", fg: "#7A5410" },

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Button, Card, CardTitle, Field, Input, Modal, Notice } from "@followy/ui";
-import { deleteVendor, extendTrial, resetVendorPassword, setVendorStatus } from "@/app/(console)/vendors/actions";
+import { approveVendor, declineVendor, deleteVendor, extendTrial, resetVendorPassword, setVendorStatus } from "@/app/(console)/vendors/actions";
 
 type Props = { id: string; name: string; status: string; canExtend: boolean };
 
@@ -12,6 +12,20 @@ export function VendorActions({ id, name, status, canExtend }: Props) {
   const [del, setDel] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [delError, setDelError] = useState("");
+
+  if (status === "PENDING") {
+    return (
+      <Card className="flex flex-col gap-3 border-amber">
+        <CardTitle>New sign-up waiting for your approval</CardTitle>
+        <p className="m-0 text-body">This brand signed up on the website. Approve it to give them access; their free trial starts the moment you approve.</p>
+        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={pending} onClick={() => start(async () => { await approveVendor(id); setMsg({ tone: "success", text: "Approved. The brand can log in and their free trial has started." }); })}>Approve</Button>
+          <Button variant="danger" disabled={pending} onClick={() => { if (window.confirm(`Decline ${name}? The sign-up and its login are removed.`)) start(async () => { const e = await declineVendor(id); if (e) setMsg({ tone: "error", text: e }); }); }}>Decline</Button>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card className="flex flex-col gap-3">

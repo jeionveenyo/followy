@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@followy/auth";
-import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings, resumeVendor } from "@followy/core";
+import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings, resumeVendor, approveVendor as approveVendorCore } from "@followy/core";
 import { adminDb, createWrappedDataKey, type VendorStatus } from "@followy/db";
 import { requireOwner } from "@/lib/session";
 
@@ -77,5 +77,26 @@ export async function deleteVendor(vendorId: string, confirmName: string) {
   if (confirmName.trim() !== v.name) return "The name you typed doesn't match.";
   await db.vendor.delete({ where: { id: vendorId } });
   revalidatePath("/vendors");
+  redirect("/vendors");
+}
+
+/** Approve a website signup. The vendor's free trial starts now. */
+export async function approveVendor(vendorId: string) {
+  await requireOwner();
+  await approveVendorCore(adminDb(), vendorId);
+  revalidatePath(`/vendors/${vendorId}`);
+  revalidatePath("/vendors");
+  revalidatePath("/");
+}
+
+/** Decline a website signup: the sign-up and its login are removed. */
+export async function declineVendor(vendorId: string) {
+  await requireOwner();
+  const db = adminDb();
+  const v = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
+  if (v.status !== "PENDING") return "Only sign-ups waiting for approval can be declined.";
+  await db.vendor.delete({ where: { id: vendorId } });
+  revalidatePath("/vendors");
+  revalidatePath("/");
   redirect("/vendors");
 }

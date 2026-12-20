@@ -46,6 +46,7 @@ export const loadContext = cache(async () => {
  */
 export async function vendorContext(options: { allowSuspended?: boolean } = {}) {
   const ctx = await loadContext();
+  if (ctx.vendor.status === "PENDING") redirect("/pending");
   if (ctx.vendor.status === "SUSPENDED" && !options.allowSuspended) {
     redirect(ctx.user.role === "VENDOR_ADMIN" ? "/billing" : "/suspended");
   }

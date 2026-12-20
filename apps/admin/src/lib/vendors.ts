@@ -51,6 +51,7 @@ export type VendorRow = Awaited<ReturnType<typeof loadConsole>>["rows"][number];
 export { BILLING_TONE_STYLE, type BillingTone };
 
 export const VENDOR_STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
+  PENDING: BILLING_TONE_STYLE.pending,
   TRIAL: BILLING_TONE_STYLE.trial,
   ACTIVE: BILLING_TONE_STYLE.paid,
   SUSPENDED: BILLING_TONE_STYLE.suspended,

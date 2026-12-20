@@ -30,7 +30,8 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
     phone,
     passwordHash: await hashPassword(password),
     trialDays: settings?.trialDays ?? 7,
+    pending: true,
   });
 
-  redirect(`${process.env.NEXT_PUBLIC_VENDOR_URL}/login?welcome=1`);
+  redirect("/signup/thanks");
 }

@@ -7,6 +7,7 @@ export const metadata = { title: "Vendors" };
 
 const FILTERS = [
   { key: "", label: "All" },
+  { key: "pending", label: "Waiting for approval" },
   { key: "trial", label: "Free trial" },
   { key: "paid", label: "Paid" },
   { key: "unpaid", label: "Unpaid" },
