@@ -12,7 +12,7 @@ export default function SignupThanksPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/followy-on-dark.svg" alt="Followy" className="h-9 w-auto" />
         </Link>
-        <div className="flex w-full max-w-[520px] flex-col gap-4 rounded-2xl bg-white p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,.5)]">
+        <div className="flex w-full max-w-[520px] flex-col gap-4 rounded-2xl border border-white/40 bg-white/50 p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,.5)]">
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-teal-soft text-2xl text-teal-dark" aria-hidden="true">✓</div>
           <h1 className="font-display m-0 text-2xl font-bold">Thank you for signing up!</h1>
           <p className="m-0 text-base text-body">
