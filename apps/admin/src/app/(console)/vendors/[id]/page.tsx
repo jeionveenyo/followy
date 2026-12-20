@@ -30,7 +30,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
     ...activity.map((a) => ({
       at: a.createdAt,
       who: a.action.startsWith("owner_") ? "Followy" : a.userName ? `${a.userName}${a.role === "VENDOR_ADMIN" ? " (admin)" : " (agent)"}` : "Removed user",
-      what: activityLabel(a.action),
+      what: a.action.startsWith("owner_") ? activityLabel(a.action).replace(/^Followy (\w)/, (_, c: string) => c.toUpperCase()) : activityLabel(a.action),
       detail: [a.detail, a.ip && a.action === "signed_in" ? `IP ${a.ip}` : null].filter(Boolean).join(" · ") || null,
     })),
     ...invoices.map((i) => ({ at: i.createdAt, who: "Followy", what: `Invoice ${i.number} issued`, detail: taka(i.total), href: `/invoices/${i.id}` })),
