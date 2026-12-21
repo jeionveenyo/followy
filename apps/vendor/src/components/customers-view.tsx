@@ -8,6 +8,7 @@ import { Chip, buttonClass, cn, daysAgo, dueLabel, monthYear, num } from "@follo
 import type { CustomerRow } from "@/lib/data/customers";
 import { AssignModal, type AgentOpt } from "./assign-modal";
 import { CHANNEL, DIVISIONS, MOOD, RATING, levelStyle } from "./labels";
+import { ImportModal } from "./import-modal";
 import { NewCustomerModal } from "./new-customer-modal";
 import { Toast } from "./toast";
 import { UpdateModal, type CourierOpt, type Level } from "./update-modal";
@@ -44,6 +45,7 @@ export function CustomersView(p: Props) {
   const [updating, setUpdating] = useState<CustomerRow | null>(null);
   const [assign, setAssign] = useState<"pool" | "selected" | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const now = new Date();
 
   function setParam(patch: Record<string, string | null>) {
@@ -64,6 +66,7 @@ export function CustomersView(p: Props) {
     setUpdating(null);
     setAssign(null);
     setAdding(false);
+    setImporting(false);
     setSel({});
     router.refresh();
   };
@@ -89,6 +92,12 @@ export function CustomersView(p: Props) {
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
             {p.filters.today ? "Show all customers" : `Today's call list (${p.todayCount})`}
           </button>
+          {p.isAdmin && (
+            <button type="button" onClick={() => setImporting(true)} className={buttonClass("secondary")}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>
+              Bulk import
+            </button>
+          )}
           <button type="button" onClick={() => setAdding(true)} className={buttonClass("primary")}>+ New customer</button>
         </div>
       </header>
@@ -229,6 +238,7 @@ export function CustomersView(p: Props) {
       )}
       {assign === "pool" && <AssignModal mode="pool" pool={p.pool} agents={p.agents} onClose={() => setAssign(null)} onDone={done} />}
       {assign === "selected" && <AssignModal mode="selected" ids={selIds} agents={p.agents} onClose={() => setAssign(null)} onDone={done} />}
+      {importing && <ImportModal onClose={() => setImporting(false)} onDone={done} />}
       {adding && <NewCustomerModal levels={p.levels} onClose={() => setAdding(false)} onSaved={(m) => done(m)} />}
     </>
   );
