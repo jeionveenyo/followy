@@ -215,13 +215,13 @@ export async function createCustomer(p: NewCustomerPayload): Promise<Result<{ me
 }
 
 /** Bulk import (brand admins only): the CSV text the browser read from the chosen file. */
-export async function importCsv(text: string): Promise<Result<{ report: Omit<ImportReport, "createdIds"> }>> {
+export async function importCsv(text: string): Promise<Result<{ report: ImportReport }>> {
   const { db, key, user } = await vendorContext();
   if (user.role !== "VENDOR_ADMIN") return { ok: false, error: "Only the brand admin can import customers." };
   if (typeof text !== "string" || !text.trim()) return { ok: false, error: "The file is empty." };
   if (text.length > IMPORT_MAX_BYTES) return { ok: false, error: "The file is too big. Keep it under 2 MB (about 5,000 customers)." };
   try {
-    const { createdIds, ...report } = await importCustomers(db, key, user.vendorId, readImportCsv(text));
+    const report = await importCustomers(db, key, user.vendorId, readImportCsv(text));
     if (report.created || report.merged) {
       await db.auditLog.create({ data: { vendorId: user.vendorId, userId: user.id, action: "customers_imported", detail: `${report.created} new, ${report.merged} merged, ${report.skipped} skipped` } });
       revalidatePath("/customers");

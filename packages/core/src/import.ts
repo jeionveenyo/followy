@@ -19,8 +19,6 @@ export type ImportReport = {
   skipped: number;
   errors: ImportIssue[];
   warnings: ImportIssue[];
-  /** Ids of the customers created, e.g. to assign them to the agent who imported. */
-  createdIds: string[];
 };
 
 type Fill = { phone?: string; email?: string; address?: string; division?: string; district?: string };
@@ -42,7 +40,7 @@ type Known = {
 const CHUNK = 500;
 
 export async function importCustomers(db: VendorDb, key: VendorKey, vendorId: string, rows: ImportRow[]): Promise<ImportReport> {
-  const report: ImportReport = { rows: rows.length, created: 0, merged: 0, skipped: 0, errors: [], warnings: [], createdIds: [] };
+  const report: ImportReport = { rows: rows.length, created: 0, merged: 0, skipped: 0, errors: [], warnings: [] };
   const skip = (line: number, message: string) => { report.skipped++; report.errors.push({ line, message }); };
   const warn = (line: number, message: string) => report.warnings.push({ line, message });
 
@@ -155,8 +153,7 @@ export async function importCustomers(db: VendorDb, key: VendorKey, vendorId: st
         priorityLevelId: c.priorityLevelId,
       };
     });
-    const rowsOut = await db.customer.createManyAndReturn({ data: batch, select: { id: true } });
-    report.createdIds.push(...rowsOut.map((r) => r.id));
+    await db.customer.createMany({ data: batch });
   }
   report.created = created.length;
   return report;

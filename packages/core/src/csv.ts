@@ -141,8 +141,8 @@ export function sampleImportCsv(levelNames: string[]): string {
   const second = levelNames[1] ?? first;
   const rows = [
     [...IMPORT_COLUMNS],
-    ["Rahim Uddin", "01711-234567", "rahim@example.com", "Dhaka", "Dhaka", "House 12, Road 5, Dhanmondi", first],
-    ["Nusrat Jahan", "01819-876543", "", "Chattogram", "Chattogram", "Flat 3B, GEC Circle", second],
+    ["Rahim Uddin", "01712-000111", "rahim@example.com", "Dhaka", "Dhaka", "House 12, Road 5, Dhanmondi", first],
+    ["Nusrat Jahan", "01813-000222", "", "Chattogram", "Chattogram", "Flat 3B, GEC Circle", second],
   ];
   return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
