@@ -59,7 +59,7 @@ export async function addOrMergeCustomer(
   const customer = await db.customer.create({
     data: {
       vendorId,
-      number: (last?.number ?? 1000) + 1,
+      number: (last?.number ?? 0) + 1,
       identityKey,
       nameEnc: key.encrypt(input.name.trim()),
       phoneEnc: key.encrypt(phone),

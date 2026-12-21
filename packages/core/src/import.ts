@@ -134,7 +134,7 @@ export async function importCustomers(db: VendorDb, key: VendorKey, vendorId: st
   }
 
   // New customers, in file order, numbered after the current last ID.
-  let next = Math.max(1000, ...existing.map((c) => c.number)) + 1;
+  let next = existing.reduce((m, c) => Math.max(m, c.number), 0) + 1;
   for (let i = 0; i < created.length; i += CHUNK) {
     const batch = created.slice(i, i + CHUNK).map((k) => {
       const c = k.create!;

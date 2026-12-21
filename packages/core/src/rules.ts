@@ -104,7 +104,7 @@ export function deliveryRating(delivered: number, returned: number): DeliveryRat
   return "ALERT";
 }
 
-/** "C-1042" style label for a customer number. */
+/** "C-42" style label. Numbers start at 1 for each brand and count up, so the latest ID shows how many customers were added. */
 export function customerLabel(number: number): string {
   return `C-${number}`;
 }
