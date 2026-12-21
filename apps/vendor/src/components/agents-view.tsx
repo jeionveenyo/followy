@@ -43,7 +43,7 @@ export function AgentsView({ agents, baseFee, perAgent }: { agents: AgentRow[]; 
       {secret && (
         <Notice tone="warning" className="flex flex-col gap-1">
           <strong>Temporary password for {secret.who}: <code className="rounded bg-white px-2 py-0.5 text-base select-all">{secret.password}</code></strong>
-          <span>Share it with them yourself (they sign in at this site with {secret.email}). It is shown only once; they can change it in My account.</span>
+          <span>We couldn&apos;t email {secret.who}, so share it with them yourself (they sign in at this site with {secret.email}). It is shown only once; they can change it in My account.</span>
           <button type="button" onClick={() => setSecret(null)} className="self-start cursor-pointer border-0 bg-transparent p-0 font-semibold text-amber-text underline">I&apos;ve copied it</button>
         </Notice>
       )}
@@ -74,7 +74,7 @@ export function AgentsView({ agents, baseFee, perAgent }: { agents: AgentRow[]; 
                     <td><Chip style={a.active ? { bg: "#D7EFEA", fg: "#0A5F52" } : { bg: "#ECE6DB", fg: "#374151" }}>{a.active ? "Active" : "Paused"}</Chip></td>
                     <td>
                       <div className="flex flex-wrap gap-1.5">
-                        <button type="button" disabled={pending} onClick={() => start(async () => { const r = await resetPassword(a.id); if (r.ok) setSecret({ who: a.name, email: a.email, password: r.password }); else setError(r.error); })} className="cursor-pointer rounded-lg border border-field bg-white px-2.5 py-1.5 text-xs font-semibold">Reset password</button>
+                        <button type="button" disabled={pending} onClick={() => start(async () => { const r = await resetPassword(a.id); if (!r.ok) return setError(r.error); if (r.password) setSecret({ who: a.name, email: a.email, password: r.password }); else setToast(`Emailed ${a.name} a link to choose a new password.`); })} className="cursor-pointer rounded-lg border border-field bg-white px-2.5 py-1.5 text-xs font-semibold">Reset password</button>
                         <button type="button" disabled={pending} onClick={() => run(() => setActive(a.id, !a.active), a.active ? `${a.name} paused.` : `${a.name} is active again.`)} className="cursor-pointer rounded-lg border border-field bg-white px-2.5 py-1.5 text-xs font-semibold">{a.active ? "Pause" : "Activate"}</button>
                       </div>
                     </td>
@@ -100,12 +100,12 @@ export function AgentsView({ agents, baseFee, perAgent }: { agents: AgentRow[]; 
           </table>
         </div>
       </section>
-      {adding && <AddAgent newBill={baseFee + perAgent * (active.length + 1)} onClose={() => setAdding(false)} onAdded={(who, email, password) => { setAdding(false); setSecret({ who, email, password }); setToast(`${who} added. Your plan is now ৳${num(baseFee + perAgent * (active.length + 1))} a month.`); router.refresh(); }} />}
+      {adding && <AddAgent newBill={baseFee + perAgent * (active.length + 1)} onClose={() => setAdding(false)} onAdded={(who, email, password) => { setAdding(false); if (password) setSecret({ who, email, password }); setToast(`${who} added${password ? "" : ` and emailed a link to set a password`}. Your plan is now ৳${num(baseFee + perAgent * (active.length + 1))} a month.`); router.refresh(); }} />}
     </>
   );
 }
 
-function AddAgent({ newBill, onClose, onAdded }: { newBill: number; onClose: () => void; onAdded: (name: string, email: string, password: string) => void }) {
+function AddAgent({ newBill, onClose, onAdded }: { newBill: number; onClose: () => void; onAdded: (name: string, email: string, password: string | null) => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [scope, setScope] = useState("assigned");

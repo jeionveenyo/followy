@@ -84,7 +84,7 @@ export function Landing({ base, perAgent, trialDays, vendorUrl }: { base: number
 </nav>
 
 <div style={{ position: "relative", flex: "1", display: "flex", flexDirection: "column", alignItems: "center", padding: "0 20px" }}>
-<p className="vx-in m-eyebrow" style={{ display: "inline-flex", alignItems: "center", gap: "10px", margin: "clamp(56px, 9vh, 96px) 0 0", padding: "7px 14px", borderRadius: "999px", background: "rgba(14,124,107,.28)", border: "1px solid rgba(142,224,207,.25)", color: "#8EE0CF", fontSize: "13px", fontWeight: "600" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#FF6B5B" }}></span>Repeat-customer CRM for Bangladeshi e-commerce</p>
+<p className="vx-in m-eyebrow" style={{ display: "inline-flex", alignItems: "center", gap: "10px", margin: "clamp(56px, 9vh, 96px) 0 0", padding: "7px 14px", borderRadius: "999px", background: "rgba(14,124,107,.28)", border: "1px solid rgba(142,224,207,.25)", color: "#8EE0CF", fontSize: "13px", fontWeight: "600" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#FF6B5B" }}></span>AI-powered Customer Retention CRM</p>
 <h1 className="vx-in" style={{ margin: "20px 0 0", maxWidth: "880px", textAlign: "center", fontFamily: "var(--font-montserrat), sans-serif", fontWeight: "800", fontSize: "clamp(36px, 4.6vw, 62px)", lineHeight: "1.08", letterSpacing: "-.025em" }}>Smart follow-ups for every customer of your<br />
 {words.map((w, $index) => (<React.Fragment key={$index}>{w.show && (<><span className="vx-word" style={{ display: "inline-block", paddingBottom: ".08em" }}>{w.text}</span></>)}</React.Fragment>))}
 </h1>

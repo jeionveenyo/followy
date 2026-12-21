@@ -74,3 +74,15 @@ export class VendorKey {
     return createHmac("sha256", this.key).update(`${kind}:${value}`).digest("base64url");
   }
 }
+
+/**
+ * Platform secrets kept in the database (such as the Gmail sign-in for sending
+ * email) are encrypted straight with the MASTER_KEY.
+ */
+export function encryptPlatformSecret(value: string): string {
+  return seal(masterKey(), Buffer.from(value, "utf8"));
+}
+
+export function decryptPlatformSecret(value: string): string {
+  return open(masterKey(), value).toString("utf8");
+}

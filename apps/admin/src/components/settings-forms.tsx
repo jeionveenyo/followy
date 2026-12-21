@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { Button, Card, CardTitle, Field, Input, Notice, keepInputs } from "@followy/ui";
+import { Button, Card, CardTitle, Field, Input, Notice, buttonClass, keepInputs } from "@followy/ui";
 import { changePassword, saveSettings, type FormState } from "@/app/(console)/settings/actions";
+import { disconnectGmail, saveGmailClient, sendTestEmail } from "@/app/(console)/settings/email-actions";
 
 type S = {
   baseFee: number; perAgentFee: number; trialDays: number; payDays: number; autoSuspend: boolean; suspendAfterDays: number;
@@ -54,6 +55,67 @@ export function PasswordForm() {
         {state.ok && <Notice className="sm:col-span-3">{state.ok}</Notice>}
         {state.error && <Notice tone="error" className="sm:col-span-3">{state.error}</Notice>}
         <div><Button type="submit" variant="dark" disabled={pending}>Change password</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+export type MailStatus = {
+  clientId: string | null;
+  hasSecret: boolean;
+  gmailEmail: string | null;
+  connectedAt: string | null;
+  fromName: string;
+  smtpUser: string | null;
+  redirectUri: string;
+  ownerEmail: string;
+  result: string | null;
+};
+
+const RESULT: Record<string, { tone: "success" | "error"; text: string }> = {
+  connected: { tone: "success", text: "Gmail is connected. Send a test email to check." },
+  denied: { tone: "error", text: "Google access was not allowed, so Gmail is not connected." },
+  expired: { tone: "error", text: "That attempt took too long. Click Connect Gmail again." },
+  failed: { tone: "error", text: "Google refused the connection. Check the Client ID, secret and redirect URI, then try again." },
+  "no-client": { tone: "error", text: "Save the Client ID and Client secret first." },
+};
+
+/** Settings → Email: Gmail API connection used for every email Followy sends. */
+export function EmailSettings({ m }: { m: MailStatus }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveGmailClient, {});
+  const [test, testAction, testing] = useActionState<FormState, FormData>(sendTestEmail, {});
+  const result = m.result ? RESULT[m.result] : null;
+  const connected = !!m.gmailEmail;
+  return (
+    <Card id="email" className="flex flex-col gap-3">
+      <CardTitle>Email sending</CardTitle>
+      <p className="m-0 text-body">
+        Password links, email codes, approval, invoice and payment emails are sent from this Gmail account.
+        {connected
+          ? <> Now sending from <strong className="text-ink">{m.gmailEmail}</strong>.</>
+          : m.smtpUser ? <> Now sending through SMTP as <strong className="text-ink">{m.smtpUser}</strong> (server settings).</> : <> <strong className="text-coral-text">Not set up yet: no emails are sent.</strong></>}
+      </p>
+      {result && <Notice tone={result.tone}>{result.text}</Notice>}
+
+      <form onSubmit={keepInputs(action)} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Google OAuth Client ID"><Input name="clientId" defaultValue={m.clientId ?? ""} placeholder="….apps.googleusercontent.com" required /></Field>
+        <Field label={m.hasSecret ? "Client secret (saved; paste only to change it)" : "Client secret"}><Input name="clientSecret" type="password" autoComplete="off" placeholder={m.hasSecret ? "••••••••" : ""} /></Field>
+        <Field label="Sender name"><Input name="fromName" defaultValue={m.fromName} /></Field>
+        <Field label="Authorized redirect URI (add this in Google Cloud)"><Input readOnly value={m.redirectUri} onFocus={(e) => e.currentTarget.select()} /></Field>
+        {state.ok && <Notice className="sm:col-span-2">{state.ok}</Notice>}
+        {state.error && <Notice tone="error" className="sm:col-span-2">{state.error}</Notice>}
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
+          {m.clientId && m.hasSecret && <a href="/email/connect" className={buttonClass("primary")}>{connected ? "Reconnect Gmail" : "Connect Gmail"}</a>}
+          {connected && <Button type="button" variant="secondary" onClick={() => disconnectGmail()}>Disconnect</Button>}
+        </div>
+      </form>
+
+      <form action={testAction} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+        <Field label="Send a test email to" className="min-w-[260px] flex-1"><Input name="to" type="email" defaultValue={m.ownerEmail} /></Field>
+        <Button type="submit" variant="dark" disabled={testing}>{testing ? "Sending…" : "Send test email"}</Button>
+        {test.ok && <Notice className="w-full">{test.ok}</Notice>}
+        {test.error && <Notice tone="error" className="w-full">{test.error}</Notice>}
       </form>
     </Card>
   );

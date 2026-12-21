@@ -60,19 +60,21 @@ enum VendorStatus {
 
 /// An e-commerce brand that subscribes to Followy (a tenant).
 model Vendor {
-  id             String       @id @default(cuid())
-  name           String
-  slug           String       @unique
-  contactEmail   String
-  contactPhone   String?
-  status         VendorStatus @default(TRIAL)
+  id                String       @id @default(cuid())
+  name              String
+  slug              String       @unique
+  contactEmail      String
+  contactPhone      String?
+  status            VendorStatus @default(TRIAL)
   /// The day the vendor was activated. Billing runs monthly from trial end.
-  activatedAt    DateTime     @default(now())
-  trialEndsAt    DateTime?
+  activatedAt       DateTime     @default(now())
+  trialEndsAt       DateTime?
   /// The vendor's data key, encrypted with the platform MASTER_KEY.
-  wrappedDataKey String
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  wrappedDataKey    String
+  /// When the brand admin confirmed the contact email with the emailed code.
+  contactVerifiedAt DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   invoices       Invoice[]
   payments       PaymentSubmission[]
@@ -165,6 +167,20 @@ model PaymentSubmission {
   @@index([status])
 }
 
+/// Single row (id = 1): how Followy sends email. Secrets are encrypted with MASTER_KEY.
+model MailSettings {
+  id                   Int       @id @default(1)
+  /// Google OAuth client for the Gmail API (Google Cloud console).
+  gmailClientId        String?
+  gmailClientSecretEnc String?
+  /// Set after the owner clicks "Connect Gmail" and allows sending.
+  gmailRefreshTokenEnc String?
+  gmailEmail           String?
+  connectedAt          DateTime?
+  fromName             String    @default("Followy")
+  updatedAt            DateTime  @updatedAt
+}
+
 /// Single row (id = 1) with the current price list.
 model PlatformSettings {
   id                Int      @id @default(1)
@@ -195,22 +211,25 @@ enum UserRole {
 
 /// A person who signs in to the vendor panel: the brand admin or an agent.
 model User {
-  id           String    @id @default(cuid())
-  vendorId     String
-  vendor       Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  name         String
+  id              String    @id @default(cuid())
+  vendorId        String
+  vendor          Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  name            String
   /// Unique across Followy so an agent can sign in with email alone.
-  email        String    @unique
-  phone        String?
-  passwordHash String
-  role         UserRole  @default(AGENT)
+  email           String    @unique
+  phone           String?
+  passwordHash    String
+  /// Set when the user proves they own the email (code or reset link).
+  emailVerifiedAt DateTime?
+  role            UserRole  @default(AGENT)
   /// Extra rights for agents, e.g. "customers.export", "followups.assign".
-  permissions  String[]  @default([])
-  active       Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
+  permissions     String[]  @default([])
+  active          Boolean   @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
 
   sessions          UserSession[]
+  tokens            UserToken[]
   ordersCreated     Order[]       @relation("OrderCreatedBy")
   ordersLogged      Order[]       @relation("OrderLogisticsBy")
   customersAssigned Customer[]    @relation("CustomerAssignee")
@@ -470,6 +489,29 @@ model UserSession {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+enum UserTokenKind {
+  /// Link to set a new password (forgot password, or an agent's first login).
+  PASSWORD
+  /// 6-digit code that confirms the email address.
+  VERIFY
+}
+
+/// One-time password link or email code. Only a hash of the secret is stored.
+model UserToken {
+  id         String        @id @default(cuid())
+  vendorId   String
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       UserTokenKind
+  secretHash String        @unique
+  attempts   Int           @default(0)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, kind])
 }
 
 /// Vendor-visible access log (Settings > Privacy and data).
