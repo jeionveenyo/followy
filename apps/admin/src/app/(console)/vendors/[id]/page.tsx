@@ -59,7 +59,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
           <dl className="m-0 grid grid-cols-[150px_1fr] gap-x-3 gap-y-2 text-sm">
             <dt className="text-muted">Brand</dt><dd className="m-0 font-semibold">{v.name}</dd>
             <dt className="text-muted">Admin</dt><dd className="m-0">{admin ? <>{admin.name}<div className="text-muted">Logs in with {admin.email}</div></> : "–"}</dd>
-            <dt className="text-muted">Contact email</dt><dd className="m-0">{v.contactEmail}</dd>
+            <dt className="text-muted">Contact email</dt><dd className="m-0">{v.contactEmail} {v.contactVerifiedAt ? <span className="text-sm font-semibold text-teal-dark">✓ confirmed</span> : <span className="text-sm font-semibold text-amber-text">not confirmed yet</span>}</dd>
             <dt className="text-muted">Phone</dt><dd className="m-0">{v.contactPhone ?? admin?.phone ?? "–"}</dd>
             <dt className="text-muted">Website</dt><dd className="m-0 break-all">{profile?.website ?? "–"}</dd>
             <dt className="text-muted">Address</dt><dd className="m-0">{profile?.address ?? "–"}</dd>

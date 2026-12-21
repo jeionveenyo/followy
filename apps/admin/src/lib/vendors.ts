@@ -31,6 +31,7 @@ export async function loadConsole() {
       name: v.name,
       contactEmail: v.contactEmail,
       contactPhone: v.contactPhone,
+      contactVerifiedAt: v.contactVerifiedAt,
       status: v.status,
       activatedAt: v.activatedAt,
       trialEndsAt: v.trialEndsAt,

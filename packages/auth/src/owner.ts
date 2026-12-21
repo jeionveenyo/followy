@@ -1,5 +1,6 @@
 /** Sign-in for the owner console (super admin). */
 import { adminDb } from "@followy/db";
+import { emails, sendEmail } from "@followy/mail";
 import { DUMMY_HASH, verifyPassword } from "./password.ts";
 import { newToken, sessionExpiry, tokenId } from "./token.ts";
 
@@ -65,4 +66,21 @@ export async function changeOwnerPassword(ownerId: string, current: string, next
   const { hashPassword } = await import("./password.ts");
   await db.ownerUser.update({ where: { id: ownerId }, data: { passwordHash: await hashPassword(next) } });
   return null;
+}
+
+/**
+ * Owner console "Forgot password?": emails a one-time /setup link (1 hour) when
+ * the email is an owner's. Says nothing either way.
+ */
+export async function requestOwnerPasswordReset(email: string): Promise<void> {
+  const db = adminDb();
+  const owner = await db.ownerUser.findUnique({ where: { email: email.trim().toLowerCase() } });
+  if (!owner) return;
+  const recent = await db.ownerSetupToken.count({ where: { ownerId: owner.id, createdAt: { gt: new Date(Date.now() - 3_600_000) } } });
+  if (recent >= 5) return;
+  await db.ownerSetupToken.updateMany({ where: { ownerId: owner.id, usedAt: null }, data: { usedAt: new Date() } });
+  const token = newToken();
+  await db.ownerSetupToken.create({ data: { id: tokenId(token), ownerId: owner.id, expiresAt: new Date(Date.now() + 3_600_000) } });
+  const base = process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:3002";
+  await sendEmail(db, owner.email, emails.ownerPasswordReset(`${base}/setup?token=${token}`));
 }

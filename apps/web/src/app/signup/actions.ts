@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { hashPassword } from "@followy/auth";
+import { confirmEmailCode, hashPassword, sendVerifyCode } from "@followy/auth";
 import { createVendorWorkspace } from "@followy/core";
 import { baseClient, normalizeEmail, normalizePhone } from "@followy/db";
 
@@ -34,5 +34,18 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
     pending: true,
   });
 
-  redirect("/signup/thanks");
+  // Email a 6-digit code to confirm the address. If email isn't set up, the
+  // thank-you page simply skips the code step.
+  const sent = await sendVerifyCode(email);
+  redirect(sent.sent ? `/signup/thanks?email=${encodeURIComponent(email)}` : "/signup/thanks");
+}
+
+/** Thank-you page: check the code. Returns an error message, or null when confirmed. */
+export async function confirmSignupEmail(email: string, code: string): Promise<string | null> {
+  return confirmEmailCode(normalizeEmail(email) ?? "", code);
+}
+
+export async function resendSignupCode(email: string): Promise<string | null> {
+  const r = await sendVerifyCode(normalizeEmail(email) ?? "");
+  return r.sent ? null : r.error;
 }

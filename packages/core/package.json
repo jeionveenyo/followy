@@ -12,7 +12,8 @@
     "test": "node --test --experimental-strip-types src/**/*.test.ts"
   },
   "dependencies": {
-    "@followy/db": "workspace:*"
+    "@followy/db": "workspace:*",
+    "@followy/mail": "workspace:*"
   },
   "devDependencies": {
     "@followy/config": "workspace:*",

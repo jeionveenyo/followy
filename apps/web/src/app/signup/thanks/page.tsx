@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthBackdrop } from "@followy/ui";
+import { AuthBackdrop, VerifyCodeForm } from "@followy/ui";
+import { confirmSignupEmail, resendSignupCode } from "../actions";
 
 export const metadata: Metadata = { title: "Thank you", robots: { index: false } };
 
-export default function SignupThanksPage() {
+export default async function SignupThanksPage({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
+  const { email } = await searchParams;
+  const confirmed = <p role="status" className="m-0 rounded-lg bg-teal-soft px-4 py-3 text-center font-medium text-teal-dark">Email confirmed. Thank you!</p>;
   return (
     <AuthBackdrop>
       <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4 py-10">
@@ -18,6 +21,13 @@ export default function SignupThanksPage() {
           <p className="m-0 text-base text-body">
             Your account is waiting for approval. Our team will review it and let you know as soon as it&apos;s approved. Your free trial starts on the day of approval.
           </p>
+          {email && (
+            <div className="flex flex-col gap-2 rounded-xl border border-field bg-white/70 p-4 text-left">
+              <p className="m-0 font-semibold text-ink">Please confirm your email</p>
+              <p className="m-0 text-sm text-body">We emailed a 6-digit code to {email}. Check your spam folder if it isn&apos;t in your inbox.</p>
+              <VerifyCodeForm email={email} confirm={confirmSignupEmail} resend={resendSignupCode} done={confirmed} />
+            </div>
+          )}
           <p className="m-0 text-sm text-muted">You can log in with your email and password any time to check the status.</p>
           <a href={`${process.env.NEXT_PUBLIC_VENDOR_URL}/login`} className="mx-auto rounded-xl bg-teal px-6 py-3 font-semibold text-white no-underline hover:text-white">Go to log in</a>
         </div>

@@ -29,7 +29,7 @@ export async function saveBrand(_prev: FormState, form: FormData): Promise<FormS
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return { error: "Enter a valid email." };
   const contactPhone = phoneRaw ? normalizePhone(phoneRaw) : null;
   if (phoneRaw && !contactPhone) return { error: "Enter a valid Bangladeshi mobile number." };
-  await db.vendor.update({ where: { id: vendor.id }, data: { name: name.slice(0, 80), contactEmail, contactPhone } });
+  await db.vendor.update({ where: { id: vendor.id }, data: { name: name.slice(0, 80), contactEmail, contactPhone, ...(contactEmail !== vendor.contactEmail && { contactVerifiedAt: null }) } });
   await db.vendorProfile.upsert({
     where: { vendorId: vendor.id },
     update: { address: String(form.get("address") ?? "").trim() || null, website: String(form.get("website") ?? "").trim() || null },

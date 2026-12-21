@@ -126,7 +126,7 @@ export async function updateVendorDetails(vendorId: string, _prev: EditVendorSta
   if (!phone) return { error: "Enter a valid Bangladeshi mobile number." };
   const db = adminDb();
   const before = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
-  await db.vendor.update({ where: { id: vendorId }, data: { name, contactEmail: email, contactPhone: phone } });
+  await db.vendor.update({ where: { id: vendorId }, data: { name, contactEmail: email, contactPhone: phone, ...(email !== before.contactEmail && { contactVerifiedAt: null }) } });
   const changed = [before.name !== name && "name", before.contactEmail !== email && "email", (before.contactPhone ?? null) !== phone && "phone"].filter(Boolean);
   if (changed.length) await logVendorEvent(vendorId, "owner_details_edited", changed.join(", "));
   revalidatePath(`/vendors/${vendorId}`);

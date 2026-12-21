@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { baseClient } from "@followy/db";
+import { SEO_DESCRIPTION, TAGLINE } from "@followy/ui/brand";
 import { Landing } from "@/components/landing";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: { absolute: "Followy: smart follow-ups for repeat customers" } };
+export const metadata: Metadata = { title: { absolute: `Followy · ${TAGLINE}` } };
 export const viewport: Viewport = { themeColor: "#0A1118" };
 
 async function plan() {
@@ -17,5 +18,23 @@ async function plan() {
 
 export default async function LandingPage() {
   const p = await plan();
-  return <Landing {...p} vendorUrl={process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3001"} />;
+  // Structured data so search engines show Followy as a software product with its tagline and price.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Followy",
+    alternateName: `Followy · ${TAGLINE}`,
+    slogan: TAGLINE,
+    description: SEO_DESCRIPTION,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: process.env.NEXT_PUBLIC_WEB_URL,
+    offers: { "@type": "Offer", price: p.base, priceCurrency: "BDT", description: `৳${p.base} a month plus ৳${p.perAgent} per agent, ${p.trialDays}-day free trial` },
+  };
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <Landing {...p} vendorUrl={process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3001"} />
+    </>
+  );
 }

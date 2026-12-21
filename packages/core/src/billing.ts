@@ -22,6 +22,7 @@
  */
 import type { Invoice, PaymentSubmission, PlatformSettings, PrismaClient, Vendor } from "@followy/db";
 import { DAY } from "./rules.ts";
+import { notifyInvoiceIssued, notifyInvoicePaid, notifyPaymentRejected, notifyVendorApproved } from "./notify.ts";
 
 export const DEFAULT_SETTINGS = {
   baseFee: 1000,
@@ -112,6 +113,7 @@ export async function runBilling(db: PrismaClient, now = new Date()) {
         });
         v.invoices.push(invoice);
         result.invoicesCreated++;
+        await notifyInvoiceIssued(db, invoice.id);
       }
       if (v.status === "TRIAL" && v.trialEndsAt <= now) {
         await db.vendor.update({ where: { id: v.id }, data: { status: "ACTIVE" } });
@@ -164,6 +166,7 @@ export async function approvePayment(db: PrismaClient, submissionId: string) {
     data: { status: "REJECTED", reviewNote: "Another payment for this invoice was approved.", reviewedAt: new Date() },
   });
   await reactivateIfClear(db, sub.vendorId);
+  await notifyInvoicePaid(db, sub.invoiceId);
 }
 
 export async function rejectPayment(db: PrismaClient, submissionId: string, reason: string) {
@@ -171,6 +174,7 @@ export async function rejectPayment(db: PrismaClient, submissionId: string, reas
     where: { id: submissionId },
     data: { status: "REJECTED", reviewNote: reason.trim() || "Payment could not be verified.", reviewedAt: new Date() },
   });
+  await notifyPaymentRejected(db, submissionId);
 }
 
 /** Owner approves a website signup: the free trial starts now. */
@@ -180,6 +184,7 @@ export async function approveVendor(db: PrismaClient, vendorId: string, now = ne
     where: { id: vendorId, status: "PENDING" },
     data: { status: "TRIAL", activatedAt: now, trialEndsAt: new Date(now.getTime() + settings.trialDays * DAY) },
   });
+  await notifyVendorApproved(db, vendorId);
 }
 
 /** Owner cancels an invoice (e.g. billed by mistake). Turns access back on if nothing else is overdue. */
@@ -213,6 +218,7 @@ export async function markInvoicePaid(db: PrismaClient, invoiceId: string, refer
     data: { status: "PAID", paidAt: new Date(), method: "BANK", paymentRef: reference || "Marked paid by owner" },
   });
   await reactivateIfClear(db, inv.vendorId);
+  await notifyInvoicePaid(db, invoiceId);
 }
 
 export type BillingTone = "pending" | "trial" | "paid" | "due" | "review" | "overdue" | "suspended";

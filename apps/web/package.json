@@ -18,7 +18,8 @@
     "@followy/auth": "workspace:*",
     "@followy/core": "workspace:*",
     "dotenv": "^17",
-    "lucide-react": "^1"
+    "lucide-react": "^1",
+    "@followy/mail": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
