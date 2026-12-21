@@ -35,7 +35,7 @@ export function VerifyCodeForm({ email, confirm, resend, done }: Props) {
         });
       }}
     >
-      <Field label={`6-digit code sent to ${email}`}>
+      <Field label="6-digit code">
         <Input
           name="code"
           inputMode="numeric"
@@ -55,7 +55,7 @@ export function VerifyCodeForm({ email, confirm, resend, done }: Props) {
       <button
         type="button"
         disabled={pending}
-        className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-teal"
+        className="link-button cursor-pointer self-center border-0 bg-transparent p-0 text-sm font-semibold text-teal-dark underline"
         onClick={() =>
           start(async () => {
             const err = await resend(email);

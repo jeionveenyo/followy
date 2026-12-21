@@ -93,7 +93,7 @@ select, input, textarea { font: inherit; }
   -webkit-text-fill-color: var(--color-ink, #13212e);
   transition: background-color 9999s ease-out 0s;
 }
-.auth-glass button,
+.auth-glass button:not(.link-button),
 .auth-glass a.bg-teal {
   background-color: rgb(255 255 255 / 0.15);
   border: 1.5px solid var(--color-ink, #13212e);
