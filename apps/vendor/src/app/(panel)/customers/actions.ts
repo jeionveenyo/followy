@@ -1,12 +1,12 @@
 "use server";
 /**
- * Customers page actions: Update popup, bulk assign, new customer.
+ * Customers page actions: Update popup, bulk assign, new customer, CSV import.
  * Every action re-checks who is signed in and what they may see.
  */
 import { revalidatePath } from "next/cache";
 import { can } from "@followy/auth";
 import {
-  addOrMergeCustomer, assignCustomers, AssignError, customerLabel, CustomerInputError, customerSnapshot, deliveryRating,
+  addOrMergeCustomer, assignCustomers, IMPORT_MAX_BYTES, ImportFileError, importCustomers, readImportCsv, type ImportReport, AssignError, customerLabel, CustomerInputError, customerSnapshot, deliveryRating,
   nextCallSuggestion, nextFollowUpAfterUpdate, orderLabel, OrderInputError, PERMISSIONS, saveCustomerUpdate, suggestPriority,
 } from "@followy/core";
 import { normalizeEmail, normalizePhone, type Channel, type OrderStatus, type Outcome } from "@followy/db";
@@ -211,5 +211,26 @@ export async function createCustomer(p: NewCustomerPayload): Promise<Result<{ me
   } catch (error) {
     if (error instanceof CustomerInputError) return { ok: false, error: error.message };
     throw error;
+  }
+}
+
+/** Bulk import (brand admins only): the CSV text the browser read from the chosen file. */
+export async function importCsv(text: string): Promise<Result<{ report: Omit<ImportReport, "createdIds"> }>> {
+  const { db, key, user } = await vendorContext();
+  if (user.role !== "VENDOR_ADMIN") return { ok: false, error: "Only the brand admin can import customers." };
+  if (typeof text !== "string" || !text.trim()) return { ok: false, error: "The file is empty." };
+  if (text.length > IMPORT_MAX_BYTES) return { ok: false, error: "The file is too big. Keep it under 2 MB (about 5,000 customers)." };
+  try {
+    const { createdIds, ...report } = await importCustomers(db, key, user.vendorId, readImportCsv(text));
+    if (report.created || report.merged) {
+      await db.auditLog.create({ data: { vendorId: user.vendorId, userId: user.id, action: "customers_imported", detail: `${report.created} new, ${report.merged} merged, ${report.skipped} skipped` } });
+      revalidatePath("/customers");
+      revalidatePath("/");
+    }
+    return { ok: true, report };
+  } catch (error) {
+    if (error instanceof ImportFileError) return { ok: false, error: error.message };
+    console.error("CSV import failed", error);
+    return { ok: false, error: "The import stopped part way. Customers saved so far are kept; upload the same file again to finish (they won't be duplicated)." };
   }
 }

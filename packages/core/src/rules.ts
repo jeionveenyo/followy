@@ -136,7 +136,7 @@ export const PERMISSIONS = {
 
 /** Labels for the activity log (vendor settings and owner console). */
 export const ACTIVITY_LABEL: Record<string, string> = {
-  signed_in: "Signed in", customers_exported: "Exported customers", customer_created: "Added a customer", customer_merged: "Merged a customer",
+  signed_in: "Signed in", customers_exported: "Exported customers", customer_created: "Added a customer", customer_merged: "Merged a customer", customers_imported: "Imported customers from CSV",
   customer_updated: "Updated a customer", customers_assigned: "Assigned customers", agent_added: "Added an agent", agent_access_changed: "Changed agent access",
   agent_activated: "Turned an agent on", agent_paused: "Paused an agent", agent_password_reset: "Reset an agent's password", password_changed: "Changed password",
   brand_updated: "Edited business profile", customer_deleted: "Deleted a customer",
