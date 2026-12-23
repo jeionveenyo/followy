@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Montserrat } from "next/font/google";
 import { SEO_DESCRIPTION, TAGLINE } from "@followy/ui/brand";
+import { MetaPixel } from "@/components/meta-pixel";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-inter" });
@@ -22,7 +23,10 @@ export const viewport: Viewport = { themeColor: "#13212E" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${montserrat.variable} ${inter.className}`}>
-      <body className="min-h-screen bg-sand text-sm antialiased">{children}</body>
+      <body className="min-h-screen bg-sand text-sm antialiased">
+        {children}
+        <MetaPixel />
+      </body>
     </html>
   );
 }

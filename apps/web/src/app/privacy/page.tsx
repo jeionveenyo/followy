@@ -15,8 +15,10 @@ export default function PrivacyPage() {
       </ul>
       <h2>Voice notes</h2>
       <p>Speech is turned into text in your browser. We store the short text summary, not the audio.</p>
+      <h2>Website visits</h2>
+      <p>Our public website uses the Meta pixel, which sets cookies and tells Meta which of our pages you visit and when a signup is completed, so we can measure our ads. It is not used in the brand dashboard, and we never send Meta your customers&apos; data or what you type into our forms.</p>
       <h2>Sharing</h2>
-      <p>We never sell or share your data. We use a hosting provider in Singapore to run the service.</p>
+      <p>We never sell your data, and apart from the website visits described above we don&apos;t share it. We use a hosting provider in Singapore to run the service.</p>
       <h2>Deleting data</h2>
       <p>Brand admins can delete customers at any time. To close your account and delete everything, ask us and we will remove it permanently.</p>
     </LegalPage>

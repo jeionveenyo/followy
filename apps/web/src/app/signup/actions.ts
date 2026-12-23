@@ -1,4 +1,6 @@
 "use server";
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { confirmEmailCode, hashPassword, sendVerifyCode } from "@followy/auth";
 import { createVendorWorkspace } from "@followy/core";
@@ -37,7 +39,11 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
   // Email a 6-digit code to confirm the address. If email isn't set up, the
   // thank-you page simply skips the code step.
   const sent = await sendVerifyCode(email);
-  redirect(sent.sent ? `/signup/thanks?email=${encodeURIComponent(email)}` : "/signup/thanks");
+  // Handed over in a cookie, not the URL: the Meta pixel reports page URLs.
+  (await cookies()).set("followy_signup", JSON.stringify({ id: randomUUID(), email: sent.sent ? email : null }), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/signup", maxAge: 60 * 60,
+  });
+  redirect("/signup/thanks");
 }
 
 /** Thank-you page: check the code. Returns an error message, or null when confirmed. */
