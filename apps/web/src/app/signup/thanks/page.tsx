@@ -1,15 +1,27 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { AuthBackdrop, VerifyCodeForm } from "@followy/ui";
+import { MetaSignupComplete } from "@/components/meta-pixel";
 import { confirmSignupEmail, resendSignupCode } from "../actions";
 
 export const metadata: Metadata = { title: "Thank you", robots: { index: false } };
 
-export default async function SignupThanksPage({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
-  const { email } = await searchParams;
+/** Set by the signUp action; absent when someone opens this page directly. */
+async function readSignup(): Promise<{ id?: string; email?: string | null }> {
+  try {
+    return JSON.parse((await cookies()).get("followy_signup")?.value ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export default async function SignupThanksPage() {
+  const { id, email } = await readSignup();
   const confirmed = <p role="status" className="m-0 rounded-lg bg-teal-soft px-4 py-3 text-center font-medium text-teal-dark">Email confirmed. Thank you!</p>;
   return (
     <AuthBackdrop>
+      {id && <MetaSignupComplete signupId={id} />}
       <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4 py-10">
         <Link href="/" aria-label="Followy home" className="no-underline">
           {/* eslint-disable-next-line @next/next/no-img-element */}
