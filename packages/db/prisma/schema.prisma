@@ -90,15 +90,32 @@ model Vendor {
   profile        VendorProfile?
   adLead         AdLead?
   metaEvents     MetaEvent[]
+  ownerNotes     OwnerNote[]
 }
 
-/// Business profile details the vendor edits in Settings.
+/// Business profile details the vendor edits in Settings. `website` holds the
+/// Facebook page or website link given at signup.
 model VendorProfile {
   vendorId String  @id
   vendor   Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   logoUrl  String?
   address  String?
   website  String?
+}
+
+/// "Admin chat": what the owner and a brand talked about. Owner console only;
+/// the vendor app's database login has no rights on this table.
+model OwnerNote {
+  id        String   @id @default(cuid())
+  vendorId  String
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  /// When the conversation happened (may be earlier than when it was written down).
+  talkedAt  DateTime
+  body      String
+  author    String
+  createdAt DateTime @default(now())
+
+  @@index([vendorId, talkedAt])
 }
 
 enum InvoiceStatus {

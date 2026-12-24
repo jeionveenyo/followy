@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <p>Customer names, phone numbers, emails, addresses, notes and voice summaries belong to your brand. They are encrypted with a key unique to your brand and kept apart from every other brand in the database. Followy&apos;s owner console cannot read them: it only sees how many customers and agents you have, for billing.</p>
       <h2>What we collect about you</h2>
       <ul>
-        <li>Your brand name, your name, email and phone, to run your account.</li>
+        <li>Your brand name, Facebook page or website link, your name, email and phone, to run your account.</li>
         <li>Invoices and payment screenshots you upload, to confirm payments.</li>
         <li>Sign-in and export records, shown to you in your access log.</li>
       </ul>

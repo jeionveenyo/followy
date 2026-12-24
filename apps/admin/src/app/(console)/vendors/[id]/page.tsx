@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { activityLabel } from "@followy/core";
-import { Card, CardTitle, Chip, EmptyState, PageHeader, StatGrid, StatTile, TableBox, dateTime, num, relative, shortDate, taka, RowLink } from "@followy/ui";
+import { Card, CardTitle, Chip, EmptyState, PageHeader, StatGrid, StatTile, TableBox, dateTime, num, relative, shortDate, taka, timeOnly, toDhakaInput, RowLink } from "@followy/ui";
+import { AdminChat } from "@/components/admin-chat";
+import { BrandLink } from "@/components/brand-link";
 import { VendorActions } from "@/components/vendor-actions";
 import { EditVendorButton } from "@/components/vendor-edit";
 import { BILLING_TONE_STYLE, INVOICE_STYLE, VENDOR_STATUS_STYLE, loadVendorDetail } from "@/lib/vendors";
@@ -20,7 +22,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const d = await loadVendorDetail(id);
   if (!d) notFound();
-  const { v, team, activity, stats, profile, invoices, submissions } = d;
+  const { v, team, activity, stats, profile, notes, invoices, submissions } = d;
   const admin = team.find((t) => t.role === "VENDOR_ADMIN");
   const number = new Map(invoices.map((i) => [i.id, i.number]));
 
@@ -61,7 +63,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
             <dt className="text-muted">Admin</dt><dd className="m-0">{admin ? <>{admin.name}<div className="text-muted">Logs in with {admin.email}</div></> : "–"}</dd>
             <dt className="text-muted">Contact email</dt><dd className="m-0">{v.contactEmail} {v.contactVerifiedAt ? <span className="text-sm font-semibold text-teal-dark">✓ confirmed</span> : <span className="text-sm font-semibold text-amber-text">not confirmed yet</span>}</dd>
             <dt className="text-muted">Phone</dt><dd className="m-0">{v.contactPhone ?? admin?.phone ?? "–"}</dd>
-            <dt className="text-muted">Website</dt><dd className="m-0 break-all">{profile?.website ?? "–"}</dd>
+            <dt className="text-muted">Page or website</dt><dd className="m-0 break-all">{profile?.website ? <BrandLink link={profile.website} /> : "–"}</dd>
             <dt className="text-muted">Address</dt><dd className="m-0">{profile?.address ?? "–"}</dd>
             <dt className="text-muted">Signed up</dt><dd className="m-0">{dateTime(v.createdAt)}</dd>
             <dt className="text-muted">{v.status === "PENDING" ? "Approved" : "Access since"}</dt><dd className="m-0">{v.status === "PENDING" ? "Not yet" : dateTime(v.activatedAt)}</dd>
@@ -80,6 +82,8 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
           <p className="m-0 text-xs text-muted">Counts only. Customer names, phones and notes stay private to the brand.</p>
         </Card>
       </div>
+
+      <AdminChat vendorId={v.id} now={toDhakaInput(new Date())} notes={notes.map((n) => ({ id: n.id, body: n.body, author: n.author, when: `${shortDate(n.talkedAt)}, ${timeOnly(n.talkedAt)}`, ago: relative(n.talkedAt) }))} />
 
       <Card className="flex flex-col gap-3">
         <CardTitle>Team ({team.length})</CardTitle>

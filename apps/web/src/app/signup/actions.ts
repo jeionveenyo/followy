@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { confirmEmailCode, hashPassword, sendVerifyCode } from "@followy/auth";
 import { createVendorWorkspace, recordAdLead, sendMetaEvents } from "@followy/core";
-import { baseClient, createVendorDb, normalizeEmail, normalizePhone } from "@followy/db";
+import { baseClient, createVendorDb, normalizeBusinessLink, normalizeEmail, normalizePhone } from "@followy/db";
 
 export async function signUp(_prev: string | null, form: FormData): Promise<string | null> {
   const text = (k: string) => String(form.get(k) ?? "").trim();
@@ -13,12 +13,15 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
   const adminName = text("adminName");
   const email = normalizeEmail(text("email"));
   const phone = normalizePhone(text("phone"));
+  const website = normalizeBusinessLink(text("website"));
   const password = text("password");
 
   if (!brandName || !adminName) return "Enter your brand name and your name.";
   if (!email) return "Enter a valid email.";
   if (!text("phone")) return "Enter your mobile number.";
   if (!phone) return "Enter a valid Bangladeshi mobile number.";
+  if (!text("website")) return "Enter your Facebook page or website link.";
+  if (!website) return "Enter the full link to your Facebook page or website, like facebook.com/yourbrand.";
   if (password.length < 8) return "Use a password of at least 8 characters.";
   if (form.get("terms") !== "on") return "Please accept the terms to continue.";
 
@@ -32,6 +35,7 @@ export async function signUp(_prev: string | null, form: FormData): Promise<stri
     adminName,
     email,
     phone,
+    website,
     passwordHash: await hashPassword(password),
     trialDays: settings?.trialDays ?? 7,
     pending: true,
