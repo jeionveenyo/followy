@@ -8,9 +8,13 @@
  *   signup on the website      → CompleteRegistration (website) + Lead (CRM)
  *   owner approves the brand   → QualifiedLead (CRM)
  *   first invoice is paid      → ConvertedLead (CRM)
+ *   signup declined or deleted → DisqualifiedLead (CRM)
  *
- * Declined signups simply never reach QualifiedLead. Events go through the
- * MetaEvent table first, so nothing is lost when Meta can't be reached: the
+ * Meta has no built-in "bad lead" event: stage names are free text, and it
+ * learns from which leads do reach QualifiedLead. DisqualifiedLead must stay
+ * out of the positive stages of the sales funnel in Events Manager.
+ *
+ * Events go through the MetaEvent table first, so nothing is lost when Meta can't be reached: the
  * hourly billing job retries. Nothing here ever fails the action behind it.
  */
 import { createHash } from "node:crypto";
@@ -27,6 +31,7 @@ const EVENT_NAME: Record<MetaStage, string> = {
   LEAD: "Lead",
   QUALIFIED: "QualifiedLead",
   CUSTOMER: "ConvertedLead",
+  DISQUALIFIED: "DisqualifiedLead",
 };
 
 /** What this module needs from the database: the owner console's client or one vendor's. */
@@ -116,6 +121,18 @@ export async function reportStage(db: PrismaClient, vendorId: string, stage: Met
   }
 }
 
+/**
+ * Send everything still queued for a brand that is about to be deleted, since
+ * its events are deleted with it. Returns Meta's error if something could not
+ * be sent, or null when nothing is left to send.
+ */
+export async function flushMetaEvents(db: PrismaClient, vendorId: string): Promise<string | null> {
+  if (!(await db.metaSettings.findUnique({ where: { id: 1 } }))) return null;
+  await sendMetaEvents(db, vendorId);
+  const left = await db.metaEvent.findFirst({ where: { vendorId, sentAt: null, eventTime: { gte: new Date(Date.now() - MAX_AGE) } } });
+  return left ? (left.lastError ?? "The report could not be sent.") : null;
+}
+
 /** Send queued events, for one brand or for all of them. Never throws. */
 export async function sendMetaEvents(client: MetaDb | ReturnType<typeof createVendorDb>, vendorId?: string): Promise<{ sent: number; failed: number }> {
   const db = client as MetaDb;
@@ -185,6 +202,7 @@ export async function metaStatus(db: PrismaClient) {
     leads: count("LEAD"),
     qualified: count("QUALIFIED"),
     customers: count("CUSTOMER"),
+    disqualified: count("DISQUALIFIED"),
     waiting: await db.metaEvent.count({ where: waiting }),
     lastError: lastFailure?.lastError ?? null,
   };

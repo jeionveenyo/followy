@@ -56,9 +56,11 @@ export { BILLING_TONE_STYLE, type BillingTone };
 
 export const VENDOR_STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
   PENDING: BILLING_TONE_STYLE.pending,
+  REJECTED: BILLING_TONE_STYLE.rejected,
   TRIAL: BILLING_TONE_STYLE.trial,
   ACTIVE: BILLING_TONE_STYLE.paid,
   SUSPENDED: BILLING_TONE_STYLE.suspended,
+  ON_HOLD: BILLING_TONE_STYLE.hold,
   CANCELLED: BILLING_TONE_STYLE.overdue,
 };
 

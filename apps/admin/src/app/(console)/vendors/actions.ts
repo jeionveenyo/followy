@@ -3,8 +3,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@followy/auth";
-import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings, resumeVendor, approveVendor as approveVendorCore } from "@followy/core";
-import { adminDb, createWrappedDataKey, normalizePhone, type VendorStatus } from "@followy/db";
+import { DAY, DEFAULT_COURIERS, DEFAULT_PRIORITY_LEVELS, getSettings, approveVendor as approveVendorCore, declineVendor as declineVendorCore, holdVendor as holdVendorCore, removeVendor, resumeVendor as resumeVendorCore } from "@followy/core";
+import { adminDb, createWrappedDataKey, normalizePhone } from "@followy/db";
 import { logVendorEvent } from "@/lib/activity";
 import { requireOwner } from "@/lib/session";
 
@@ -46,11 +46,20 @@ export async function addVendor(_prev: AddVendorState, form: FormData): Promise<
   return { done: { vendorId, name, email, password } };
 }
 
-export async function setVendorStatus(vendorId: string, status: VendorStatus) {
+/** Pause a brand: its team sees an "on hold" page until the owner turns access back on. */
+export async function holdVendor(vendorId: string) {
   await requireOwner();
-  if (status === "ACTIVE") await resumeVendor(adminDb(), vendorId);
-  else await adminDb().vendor.update({ where: { id: vendorId }, data: { status } });
-  await logVendorEvent(vendorId, status === "ACTIVE" ? "owner_resumed" : "owner_suspended");
+  await holdVendorCore(adminDb(), vendorId);
+  await logVendorEvent(vendorId, "owner_held");
+  revalidatePath(`/vendors/${vendorId}`);
+  revalidatePath("/vendors");
+}
+
+/** Turn a held or suspended brand back on. */
+export async function resumeVendor(vendorId: string) {
+  await requireOwner();
+  await resumeVendorCore(adminDb(), vendorId);
+  await logVendorEvent(vendorId, "owner_resumed");
   revalidatePath(`/vendors/${vendorId}`);
   revalidatePath("/vendors");
 }
@@ -77,14 +86,23 @@ export async function resetVendorPassword(vendorId: string): Promise<{ email: st
   return email ? { email, password } : null;
 }
 
-/** Removes the vendor and all its data for good. The brand name must be typed to confirm. */
-export async function deleteVendor(vendorId: string, confirmName: string) {
+export type DeleteVendorResult = { error: string; metaFailed?: boolean };
+
+/**
+ * Removes the vendor and all its data for good. The brand name must be typed to
+ * confirm, except for sign-ups that were never approved. `skipMeta` deletes even
+ * though Meta could not be told about the lead.
+ */
+export async function deleteVendor(vendorId: string, confirmName: string, skipMeta = false): Promise<DeleteVendorResult> {
   await requireOwner();
   const db = adminDb();
   const v = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
-  if (confirmName.trim() !== v.name) return "The name you typed doesn't match.";
-  await db.vendor.delete({ where: { id: vendorId } });
+  const signup = v.status === "PENDING" || v.status === "REJECTED";
+  if (!signup && confirmName.trim() !== v.name) return { error: "The name you typed doesn't match." };
+  const metaError = await removeVendor(db, vendorId, skipMeta);
+  if (metaError) return { error: `Nothing was deleted, because Meta could not be told about this lead: ${metaError}`, metaFailed: true };
   revalidatePath("/vendors");
+  revalidatePath("/");
   redirect("/vendors");
 }
 
@@ -98,16 +116,18 @@ export async function approveVendor(vendorId: string) {
   revalidatePath("/");
 }
 
-/** Decline a website signup: the sign-up and its login are removed. */
+/** Decline a website signup. It stays in the list as rejected. */
 export async function declineVendor(vendorId: string) {
   await requireOwner();
   const db = adminDb();
   const v = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
   if (v.status !== "PENDING") return "Only sign-ups waiting for approval can be declined.";
-  await db.vendor.delete({ where: { id: vendorId } });
+  await declineVendorCore(db, vendorId);
+  await logVendorEvent(vendorId, "owner_declined");
+  revalidatePath(`/vendors/${vendorId}`);
   revalidatePath("/vendors");
   revalidatePath("/");
-  redirect("/vendors");
+  return null;
 }
 
 export type EditVendorState = { error?: string; saved?: boolean };

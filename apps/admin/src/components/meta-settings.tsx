@@ -5,7 +5,7 @@ import type { FormState } from "@/app/(console)/settings/actions";
 import { disconnectMeta, saveMetaConnection } from "@/app/(console)/settings/meta-actions";
 
 export type MetaStatus = {
-  datasetId: string; connected: boolean; leads: number; qualified: number; customers: number; waiting: number; lastError: string | null;
+  datasetId: string; connected: boolean; leads: number; qualified: number; customers: number; disqualified: number; waiting: number; lastError: string | null;
 };
 
 /** Settings → Meta ads: tells Meta which website signups became good leads. */
@@ -15,12 +15,12 @@ export function MetaSettings({ m }: { m: MetaStatus }) {
     <Card id="meta" className="flex flex-col gap-3">
       <CardTitle>Meta ads lead quality</CardTitle>
       <p className="m-0 text-body">
-        Each website signup is reported to Meta as a lead. <strong className="text-ink">Approving a brand reports it as a qualified lead</strong>, and its first paid invoice reports it as a customer. Approve only real, suitable brands: Meta looks for more people like them.
+        Each website signup is reported to Meta as a lead. <strong className="text-ink">Approving a brand reports it as a qualified lead</strong>, and its first paid invoice reports it as a customer. Declining a sign-up, or deleting one you never approved, reports it as disqualified. Approve only real, suitable brands: Meta looks for more people like them.
         {!m.connected && <> <strong className="text-coral-text">Not connected yet: nothing is sent.</strong></>}
       </p>
       {m.connected && (
         <p className="m-0 text-body">
-          Sent so far: <strong className="text-ink">{m.leads}</strong> leads, <strong className="text-ink">{m.qualified}</strong> qualified, <strong className="text-ink">{m.customers}</strong> customers.{m.waiting > 0 && <> {m.waiting === 1 ? "1 event is" : `${m.waiting} events are`} waiting for the next hourly retry.</>}
+          Sent so far: <strong className="text-ink">{m.leads}</strong> leads, <strong className="text-ink">{m.qualified}</strong> qualified, <strong className="text-ink">{m.customers}</strong> customers, <strong className="text-ink">{m.disqualified}</strong> disqualified (deleted brands are not counted).{m.waiting > 0 && <> {m.waiting === 1 ? "1 event is" : `${m.waiting} events are`} waiting for the next hourly retry.</>}
         </p>
       )}
       {m.lastError && <Notice tone="error">Last problem from Meta: {m.lastError}</Notice>}

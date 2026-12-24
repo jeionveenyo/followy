@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, Notice, shortDate, taka, type NavItem } from "@followy/ui";
-import { loadContext } from "@/lib/session";
+import { closedPage, loadContext } from "@/lib/session";
 import { signOut } from "./actions";
 
 /** Everything inside (panel) needs a signed-in brand admin or agent. */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const { user, vendor, db } = await loadContext();
-  if (vendor.status === "PENDING") redirect("/pending");
+  const closed = closedPage(vendor.status);
+  if (closed) redirect(closed);
   const isAdmin = user.role === "VENDOR_ADMIN";
   const banner = isAdmin ? await billingBanner(db, vendor) : null;
 

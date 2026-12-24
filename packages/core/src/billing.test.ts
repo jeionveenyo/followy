@@ -23,6 +23,8 @@ test("billing label", () => {
   assert.equal(billingState({ status: "ACTIVE", trialEndsAt: null }, [due], [{ invoiceId: "i1", status: "SUBMITTED" }]).tone, "review");
   assert.equal(billingState({ status: "ACTIVE", trialEndsAt: null }, [{ ...due, status: "PAID" }], []).tone, "paid");
   assert.equal(billingState({ status: "SUSPENDED", trialEndsAt: null }, [due], []).tone, "suspended");
+  assert.equal(billingState({ status: "ON_HOLD", trialEndsAt: null }, [due], []).tone, "hold");
+  assert.equal(billingState({ status: "REJECTED", trialEndsAt: null }, [], []).tone, "rejected");
 });
 
 test("mood from Bangla and English notes", () => {

@@ -52,9 +52,14 @@ model OwnerSetupToken {
 enum VendorStatus {
   /// Signed up on the website, waiting for the owner to approve.
   PENDING
+  /// The owner declined the signup. Kept for reference; can still be approved later.
+  REJECTED
   TRIAL
   ACTIVE
+  /// Paused automatically because an invoice wasn't paid. The admin can still pay.
   SUSPENDED
+  /// Paused by the owner. Nobody at the brand can use Followy and no invoices are issued.
+  ON_HOLD
   CANCELLED
 }
 
@@ -235,6 +240,8 @@ enum MetaStage {
   QUALIFIED
   /// CRM stage 3: the first invoice was paid.
   CUSTOMER
+  /// The owner declined the signup, or deleted it without approving it.
+  DISQUALIFIED
 }
 
 /// Outbox of events for Meta. Unsent rows are retried by the hourly billing job.

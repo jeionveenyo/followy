@@ -10,7 +10,7 @@ import { BILLING_TONE_STYLE, INVOICE_STYLE, VENDOR_STATUS_STYLE, loadVendorDetai
 
 export const metadata = { title: "Vendor" };
 
-const STATUS_LABEL: Record<string, string> = { PENDING: "Waiting for approval", TRIAL: "Free trial", ACTIVE: "Active", SUSPENDED: "Suspended", CANCELLED: "Cancelled" };
+const STATUS_LABEL: Record<string, string> = { PENDING: "Waiting for approval", REJECTED: "Rejected", TRIAL: "Free trial", ACTIVE: "Active", SUSPENDED: "Suspended", ON_HOLD: "On hold", CANCELLED: "Cancelled" };
 const PAYMENT_STYLE: Record<string, { bg: string; fg: string }> = {
   SUBMITTED: BILLING_TONE_STYLE.review, APPROVED: BILLING_TONE_STYLE.paid, REJECTED: BILLING_TONE_STYLE.overdue,
 };
@@ -24,11 +24,13 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
   if (!d) notFound();
   const { v, team, activity, stats, profile, notes, invoices, submissions } = d;
   const admin = team.find((t) => t.role === "VENDOR_ADMIN");
+  /** A website sign-up that is not approved (yet, or declined). */
+  const signup = v.status === "PENDING" || v.status === "REJECTED";
   const number = new Map(invoices.map((i) => [i.id, i.number]));
 
   // One timeline: the brand's own log, plus sign-up, invoices and payments.
   const events: Event[] = [
-    { at: v.createdAt, who: admin?.name ?? v.name, what: v.status === "PENDING" || activity.some((a) => a.action === "owner_approved") ? "Signed up on the website" : "Account created by Followy" },
+    { at: v.createdAt, who: admin?.name ?? v.name, what: signup || activity.some((a) => a.action === "owner_approved") ? "Signed up on the website" : "Account created by Followy" },
     ...activity.map((a) => ({
       at: a.createdAt,
       who: a.action.startsWith("owner_") ? "Followy" : a.userName ? `${a.userName}${a.role === "VENDOR_ADMIN" ? " (admin)" : " (agent)"}` : "Removed user",
@@ -46,7 +48,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
         subtitle={<><Link href="/vendors" className="text-teal">Vendors</Link> · {v.contactEmail}{v.contactPhone ? ` · ${v.contactPhone}` : ""}</>}
         actions={<div className="flex items-center gap-2"><Chip style={VENDOR_STATUS_STYLE[v.status]}>{STATUS_LABEL[v.status] ?? v.status}</Chip><EditVendorButton v={{ id: v.id, name: v.name, contactEmail: v.contactEmail, contactPhone: v.contactPhone, loginEmail: admin?.email ?? null }} /></div>}
       />
-      {v.status === "PENDING" && <VendorActions id={v.id} name={v.name} status={v.status} canExtend={false} />}
+      {signup && <VendorActions id={v.id} name={v.name} status={v.status} canExtend={false} />}
       <StatGrid>
         <StatTile label="Customers" value={num(v.customerCount)} hint={`+${num(stats?.customersAdded ?? 0)} in 30 days`} />
         <StatTile label="Agents" value={v.agentCount} hint={`${team.length} login${team.length === 1 ? "" : "s"} in total`} />
@@ -66,7 +68,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
             <dt className="text-muted">Page or website</dt><dd className="m-0 break-all">{profile?.website ? <BrandLink link={profile.website} /> : "–"}</dd>
             <dt className="text-muted">Address</dt><dd className="m-0">{profile?.address ?? "–"}</dd>
             <dt className="text-muted">Signed up</dt><dd className="m-0">{dateTime(v.createdAt)}</dd>
-            <dt className="text-muted">{v.status === "PENDING" ? "Approved" : "Access since"}</dt><dd className="m-0">{v.status === "PENDING" ? "Not yet" : dateTime(v.activatedAt)}</dd>
+            <dt className="text-muted">{signup ? "Approved" : "Access since"}</dt><dd className="m-0">{v.status === "REJECTED" ? "No, declined" : v.status === "PENDING" ? "Not yet" : dateTime(v.activatedAt)}</dd>
             <dt className="text-muted">Free trial</dt><dd className="m-0">{v.trialEndsAt ? `Until ${shortDate(v.trialEndsAt)}` : v.status === "PENDING" ? "Starts when you approve" : "–"}</dd>
             <dt className="text-muted">Last active</dt><dd className="m-0">{v.lastActiveAt ? relative(v.lastActiveAt) : "Never"}</dd>
           </dl>
@@ -147,7 +149,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
         </ul>
       </Card>
 
-      {v.status !== "PENDING" && <VendorActions id={v.id} name={v.name} status={v.status} canExtend={invoices.length === 0} />}
+      {!signup && <VendorActions id={v.id} name={v.name} status={v.status} canExtend={invoices.length === 0} />}
     </>
   );
 }
