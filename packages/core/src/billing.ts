@@ -23,6 +23,7 @@
 import type { Invoice, PaymentSubmission, PlatformSettings, PrismaClient, Vendor } from "@followy/db";
 import { DAY } from "./rules.ts";
 import { notifyInvoiceIssued, notifyInvoicePaid, notifyPaymentRejected, notifyVendorApproved } from "./notify.ts";
+import { reportStage } from "./meta.ts";
 
 export const DEFAULT_SETTINGS = {
   baseFee: 1000,
@@ -167,6 +168,7 @@ export async function approvePayment(db: PrismaClient, submissionId: string) {
   });
   await reactivateIfClear(db, sub.vendorId);
   await notifyInvoicePaid(db, sub.invoiceId);
+  await reportStage(db, sub.vendorId, "CUSTOMER");
 }
 
 export async function rejectPayment(db: PrismaClient, submissionId: string, reason: string) {
@@ -185,6 +187,7 @@ export async function approveVendor(db: PrismaClient, vendorId: string, now = ne
     data: { status: "TRIAL", activatedAt: now, trialEndsAt: new Date(now.getTime() + settings.trialDays * DAY) },
   });
   await notifyVendorApproved(db, vendorId);
+  await reportStage(db, vendorId, "QUALIFIED", now);
 }
 
 /** Owner cancels an invoice (e.g. billed by mistake). Turns access back on if nothing else is overdue. */
@@ -219,6 +222,7 @@ export async function markInvoicePaid(db: PrismaClient, invoiceId: string, refer
   });
   await reactivateIfClear(db, inv.vendorId);
   await notifyInvoicePaid(db, invoiceId);
+  await reportStage(db, inv.vendorId, "CUSTOMER");
 }
 
 export type BillingTone = "pending" | "trial" | "paid" | "due" | "review" | "overdue" | "suspended";

@@ -88,6 +88,8 @@ model Vendor {
   specialDates   SpecialDate[]
   auditLogs      AuditLog[]
   profile        VendorProfile?
+  adLead         AdLead?
+  metaEvents     MetaEvent[]
 }
 
 /// Business profile details the vendor edits in Settings.
@@ -179,6 +181,58 @@ model MailSettings {
   connectedAt          DateTime?
   fromName             String    @default("Followy")
   updatedAt            DateTime  @updatedAt
+}
+
+/// Single row (id = 1): connection to the Meta ad account's dataset, so Meta
+/// learns which website signups became good leads. Token encrypted with MASTER_KEY.
+model MetaSettings {
+  id             Int       @id @default(1)
+  /// Dataset (pixel) ID from Events Manager.
+  datasetId      String
+  accessTokenEnc String
+  updatedAt      DateTime  @updatedAt
+}
+
+/// What Meta's cookies said about a website signup, used to match it to an ad click.
+/// Only website signups have one: brands added by the owner are never reported.
+model AdLead {
+  vendorId  String   @id
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  /// Same ID the browser pixel sends, so Meta counts the signup once.
+  eventId   String
+  /// Meta click ID (_fbc) and browser ID (_fbp) cookies.
+  fbc       String?
+  fbp       String?
+  /// Needed for the signup event only; cleared once it is sent or expires.
+  clientIp  String?
+  userAgent String?
+  createdAt DateTime @default(now())
+}
+
+enum MetaStage {
+  /// CompleteRegistration on the website (also sent by the browser pixel).
+  SIGNUP
+  /// CRM stage 1: every website signup.
+  LEAD
+  /// CRM stage 2: the owner approved the brand.
+  QUALIFIED
+  /// CRM stage 3: the first invoice was paid.
+  CUSTOMER
+}
+
+/// Outbox of events for Meta. Unsent rows are retried by the hourly billing job.
+model MetaEvent {
+  id        String    @id @default(cuid())
+  vendorId  String
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  stage     MetaStage
+  eventTime DateTime  @default(now())
+  sentAt    DateTime?
+  attempts  Int       @default(0)
+  lastError String?
+
+  @@unique([vendorId, stage])
+  @@index([sentAt])
 }
 
 /// Single row (id = 1) with the current price list.

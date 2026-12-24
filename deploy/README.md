@@ -33,3 +33,10 @@ ssh root@<server-ip>
 su - followy
 bash ~/app/deploy/update.sh
 ```
+
+## Meta ads lead quality
+
+Website signups, approvals and first payments are reported to the Meta dataset
+(`packages/core/src/meta.ts`). Connect it once in the owner console: Settings >
+Meta ads lead quality, with a Conversions API token from Events Manager. The
+hourly billing cron job retries anything Meta didn't accept.
