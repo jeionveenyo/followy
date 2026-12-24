@@ -10,6 +10,8 @@ export type SignupInput = {
   adminName: string;
   email: string;
   phone?: string | null;
+  /** Facebook page or website link, already checked. */
+  website?: string | null;
   passwordHash: string;
   trialDays: number;
   /** Website signups wait for the owner to approve; the trial starts then. */
@@ -35,7 +37,7 @@ export async function createVendorWorkspace(input: SignupInput) {
       wrappedDataKey: createWrappedDataKey(),
     },
   });
-  await db.vendorProfile.create({ data: { vendorId } });
+  await db.vendorProfile.create({ data: { vendorId, website: input.website || null } });
   const admin = await db.user.create({
     data: { vendorId, name: input.adminName.trim(), email, phone: input.phone || null, passwordHash: input.passwordHash, role: "VENDOR_ADMIN" },
   });

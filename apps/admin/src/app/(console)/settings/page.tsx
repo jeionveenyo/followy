@@ -1,6 +1,7 @@
-import { getSettings } from "@followy/core";
+import { getSettings, metaStatus } from "@followy/core";
 import { adminDb } from "@followy/db";
 import { PageHeader } from "@followy/ui";
+import { MetaSettings } from "@/components/meta-settings";
 import { EmailSettings, PasswordForm, SettingsForm } from "@/components/settings-forms";
 import { gmailCallbackUrl } from "@/lib/gmail-connect";
 import { requireOwner } from "@/lib/session";
@@ -12,9 +13,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { gmail } = await searchParams;
   const s = await getSettings(adminDb());
   const mail = await adminDb().mailSettings.findUnique({ where: { id: 1 } });
+  const meta = await metaStatus(adminDb());
   return (
     <>
-      <PageHeader title="Settings" subtitle="Pricing, trial, payment rules, the bank account shown to vendors, and email sending." />
+      <PageHeader title="Settings" subtitle="Pricing, trial, payment rules, the bank account shown to vendors, email sending and Meta ads." />
       <SettingsForm s={s} />
       <EmailSettings
         m={{
@@ -29,6 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           result: gmail ?? null,
         }}
       />
+      <MetaSettings m={{ ...meta, datasetId: meta.datasetId ?? process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "" }} />
       <PasswordForm />
     </>
   );

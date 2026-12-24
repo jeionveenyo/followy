@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Chip, EmptyState, PageHeader, TableBox, buttonClass, num, relative, shortDate, taka, RowLink } from "@followy/ui";
 import { AddVendorButton } from "@/components/add-vendor";
 import { ApproveInline } from "@/components/vendor-edit";
+import { BrandLink } from "@/components/brand-link";
 import { BILLING_TONE_STYLE, loadConsole } from "@/lib/vendors";
 
 export const metadata = { title: "Vendors" };
@@ -38,12 +39,12 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       </div>
       {shown.length === 0 ? <EmptyState>No vendors match.</EmptyState> : (
         <TableBox minWidth={1240}>
-          <thead><tr><th>Brand</th><th>Email &amp; phone</th><th>Customers</th><th>Agents</th><th>Monthly fee</th><th>Billing</th><th>Unpaid</th><th>Since</th><th>Last active</th><th></th></tr></thead>
+          <thead><tr><th>Brand</th><th>Email, phone &amp; link</th><th>Customers</th><th>Agents</th><th>Monthly fee</th><th>Billing</th><th>Unpaid</th><th>Since</th><th>Last active</th><th></th></tr></thead>
           <tbody>
             {shown.map((r) => (
               <RowLink key={r.id} href={`/vendors/${r.id}`}>
                 <th scope="row"><Link href={`/vendors/${r.id}`} className="font-semibold text-ink">{r.name}</Link></th>
-                <td><div>{r.contactEmail}</div><div className="text-muted">{r.contactPhone ?? "No phone given"}</div></td>
+                <td><div>{r.contactEmail}</div><div className="text-muted">{r.contactPhone ?? "No phone given"}</div>{r.website && <div className="max-w-[260px] truncate"><BrandLink link={r.website} /></div>}</td>
                 <td>{num(r.customerCount)}</td>
                 <td>{r.agentCount}</td>
                 <td>{taka(r.monthlyFee)}</td>

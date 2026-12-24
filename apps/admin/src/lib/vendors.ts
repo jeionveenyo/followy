@@ -10,7 +10,7 @@ export async function loadConsole() {
   const db = adminDb();
   // Billing is also run by an hourly cron; running it here keeps the console exact.
   await runBilling(db);
-  const [vendors, usage, settings, invoices, submissions] = await Promise.all([
+  const [vendors, usage, settings, invoices, submissions, profiles] = await Promise.all([
     db.vendor.findMany({ orderBy: { createdAt: "desc" } }),
     db.$queryRaw<Usage[]>`SELECT * FROM vendor_usage`,
     getSettings(db),
@@ -19,8 +19,10 @@ export async function loadConsole() {
       orderBy: { createdAt: "desc" },
       select: { id: true, vendorId: true, invoiceId: true, amount: true, reference: true, paidOn: true, note: true, status: true, reviewNote: true, createdAt: true, screenshotType: true },
     }),
+    db.vendorProfile.findMany({ select: { vendorId: true, website: true } }),
   ]);
   const byId = new Map(usage.map((u) => [u.vendorId, u]));
+  const website = new Map(profiles.map((p) => [p.vendorId, p.website]));
   const rows = vendors.map((v) => {
     const u = byId.get(v.id);
     const inv = invoices.filter((i) => i.vendorId === v.id);
@@ -31,6 +33,7 @@ export async function loadConsole() {
       name: v.name,
       contactEmail: v.contactEmail,
       contactPhone: v.contactPhone,
+      website: website.get(v.id) ?? null,
       contactVerifiedAt: v.contactVerifiedAt,
       status: v.status,
       activatedAt: v.activatedAt,
@@ -76,13 +79,14 @@ export async function loadVendorDetail(id: string) {
   const v = c.rows.find((r) => r.id === id);
   if (!v) return null;
   const db = c.db;
-  const [team, activity, [stats], profile] = await Promise.all([
+  const [team, activity, [stats], profile, notes] = await Promise.all([
     db.$queryRaw<TeamMember[]>`SELECT * FROM admin_vendor_team(${id})`,
     db.$queryRaw<ActivityRow[]>`SELECT * FROM admin_vendor_activity(${id}, 100)`,
     db.$queryRaw<VendorStats[]>`SELECT * FROM admin_vendor_stats(${id})`,
     db.vendorProfile.findUnique({ where: { vendorId: id } }),
+    db.ownerNote.findMany({ where: { vendorId: id }, orderBy: [{ talkedAt: "desc" }, { createdAt: "desc" }] }),
   ]);
   const invoices = c.invoices.filter((i) => i.vendorId === id).sort((a, b) => b.periodStart.getTime() - a.periodStart.getTime());
   const submissions = c.submissions.filter((s) => s.vendorId === id);
-  return { v, team, activity, stats, profile, invoices, submissions, settings: c.settings };
+  return { v, team, activity, stats, profile, notes, invoices, submissions, settings: c.settings };
 }

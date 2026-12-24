@@ -18,3 +18,24 @@ export function normalizeEmail(input: string | null | undefined): string | null 
   const email = input.trim().toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
+
+/**
+ * The Facebook page or website a brand gives at signup, as a full link.
+ * Accepts "facebook.com/mybrand", "www.mybrand.com" or a pasted https link.
+ * Returns null for anything that can't be opened, including Facebook with no page.
+ */
+export function normalizeBusinessLink(input: string | null | undefined): string | null {
+  const text = input?.trim();
+  if (!text || text.length > 300 || /\s/.test(text)) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m|web|l)\./, "");
+  if (url.username || url.password || !/^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host)) return null;
+  const social = ["facebook.com", "fb.com", "fb.me", "instagram.com"].includes(host);
+  if (social && url.pathname === "/") return null;
+  return url.toString();
+}
