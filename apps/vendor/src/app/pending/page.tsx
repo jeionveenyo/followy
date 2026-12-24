@@ -1,14 +1,22 @@
 import { redirect } from "next/navigation";
 import { AuthBackdrop, FollowyLogo, VerifyCodeForm } from "@followy/ui";
+import { ClosedNotice } from "@/components/closed-notice";
 import { loadContext } from "@/lib/session";
 import { signOut } from "../(panel)/actions";
 import { confirmMyEmail, resendMyCode } from "./actions";
 
 export const metadata = { title: "Account under review" };
 
-/** A brand that signed up on the website waits here until the Followy owner approves it. */
+/** A brand that signed up on the website waits here until the Followy owner approves or declines it. */
 export default async function PendingPage() {
   const { vendor, user, db } = await loadContext();
+  if (vendor.status === "REJECTED") {
+    return (
+      <ClosedNotice badge="Not approved" title="Your sign-up was not approved" signOut={signOut}>
+        We reviewed the sign-up for <strong className="text-ink">{vendor.name}</strong> and could not approve it. If you think this is a mistake, please contact Followy.
+      </ClosedNotice>
+    );
+  }
   if (vendor.status !== "PENDING") redirect("/");
   const me = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { emailVerifiedAt: true } });
   const confirmed = <p role="status" className="m-0 rounded-lg bg-teal-soft px-4 py-3 font-medium text-teal-dark">Email confirmed. Thank you!</p>;

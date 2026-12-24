@@ -6,7 +6,7 @@ export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
   const { rows, invoices, submissions, vendorName } = await loadConsole();
-  const live = rows.filter((r) => r.status !== "CANCELLED");
+  const live = rows.filter((r) => r.status !== "CANCELLED" && r.status !== "REJECTED");
   const pending = submissions.filter((s) => s.status === "SUBMITTED");
   const signups = rows.filter((r) => r.status === "PENDING");
   const overdue = rows.filter((r) => r.billing.tone === "overdue" || r.billing.tone === "suspended");
@@ -69,9 +69,9 @@ export default async function OverviewPage() {
 
       <Card className="flex flex-col gap-3">
         <div className="flex items-center justify-between"><CardTitle>Newest vendors</CardTitle><Link href="/vendors" className="font-semibold text-teal">All vendors</Link></div>
-        {rows.length === 0 ? <EmptyState>No vendors yet.</EmptyState> : (
+        {live.length === 0 ? <EmptyState>No vendors yet.</EmptyState> : (
           <ul className="m-0 flex list-none flex-col p-0">
-            {rows.slice(0, 5).map((r) => (
+            {live.slice(0, 5).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2.5 last:border-0">
                 <Link href={`/vendors/${r.id}`} className="font-semibold text-ink">{r.name}</Link>
                 <span className="text-body">{num(r.customerCount)} customers · {r.agentCount} agent{r.agentCount === 1 ? "" : "s"} · since {shortDate(r.activatedAt)}</span>

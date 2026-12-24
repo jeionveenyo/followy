@@ -15,6 +15,8 @@ const FILTERS = [
   { key: "unpaid", label: "Unpaid" },
   { key: "review", label: "Under review" },
   { key: "suspended", label: "Suspended" },
+  { key: "hold", label: "On hold" },
+  { key: "rejected", label: "Rejected" },
 ];
 
 export default async function VendorsPage({ searchParams }: { searchParams: Promise<{ f?: string; q?: string }> }) {
@@ -23,14 +25,15 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
   const query = q.trim().toLowerCase();
   const shown = rows.filter((r) => {
     if (query && !`${r.name} ${r.contactEmail} ${r.contactPhone ?? ""}`.toLowerCase().includes(query)) return false;
-    if (!f) return true;
+    // Rejected sign-ups have their own filter; a search still finds them.
+    if (!f) return !!query || r.status !== "REJECTED";
     if (f === "unpaid") return r.billing.tone === "due" || r.billing.tone === "overdue";
     return r.billing.tone === f;
   });
 
   return (
     <>
-      <PageHeader title="Vendors" subtitle={`${rows.length} brands use Followy.`} actions={<AddVendorButton trialDays={settings.trialDays} vendorUrl={process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3001"} />} />
+      <PageHeader title="Vendors" subtitle={`${rows.filter((r) => r.status !== "REJECTED").length} brands use Followy.`} actions={<AddVendorButton trialDays={settings.trialDays} vendorUrl={process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3001"} />} />
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((x) => (
           <Link key={x.key} href={x.key ? `/vendors?f=${x.key}` : "/vendors"} className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold no-underline ${f === x.key ? "border-ink bg-ink text-sand" : "border-line bg-white text-ink"}`}>{x.label}</Link>
@@ -50,7 +53,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
                 <td>{taka(r.monthlyFee)}</td>
                 <td><Chip style={BILLING_TONE_STYLE[r.billing.tone]}>{r.billing.label}</Chip>{r.billing.tone === "trial" && r.trialEndsAt && <div className="text-xs text-muted">until {shortDate(r.trialEndsAt)}</div>}</td>
                 <td>{r.openTotal ? taka(r.openTotal) : "–"}</td>
-                <td>{shortDate(r.status === "PENDING" ? r.createdAt : r.activatedAt)}</td>
+                <td>{shortDate(r.status === "PENDING" || r.status === "REJECTED" ? r.createdAt : r.activatedAt)}</td>
                 <td>{r.lastActiveAt ? relative(r.lastActiveAt) : "–"}</td>
                 <td>
                   <div className="flex justify-end gap-1.5">

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <p>Speech is turned into text in your browser. We store the short text summary, not the audio.</p>
       <h2>Website visits</h2>
       <p>Our public website uses the Meta pixel, which sets cookies and tells Meta which of our pages you visit and when a signup is completed, so we can measure our ads.</p>
-      <p>When you sign up on the website, we also tell Meta that you signed up, whether we approved your account and when you first pay, so our ads reach businesses that Followy suits. To match this to an ad, we send Meta your email and phone number in hashed (scrambled) form, the Meta cookie IDs, and your IP address and browser type. We never send your password, your brand name or your payment details.</p>
+      <p>When you sign up on the website, we also tell Meta that you signed up, whether we approved or declined your account (or deleted it before approving it) and when you first pay, so our ads reach businesses that Followy suits. To match this to an ad, we send Meta your email and phone number in hashed (scrambled) form, the Meta cookie IDs, and your IP address and browser type. We never send your password, your brand name or your payment details.</p>
       <p>None of this is used in the brand dashboard, and we never send Meta your customers&apos; data.</p>
       <h2>Sharing</h2>
       <p>We never sell your data, and apart from what is described above we don&apos;t share it. We use a hosting provider in Singapore to run the service.</p>

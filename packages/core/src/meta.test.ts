@@ -18,6 +18,13 @@ test("signup event shares the browser pixel's event ID", () => {
   assert.deepEqual(p.user_data.ph, [sha("8801712345678")]);
 });
 
+test("a declined signup is reported as a CRM event", () => {
+  const p = metaPayload({ id: "e3", stage: "DISQUALIFIED", eventTime }, lead, contact);
+  assert.equal(p.event_name, "DisqualifiedLead");
+  assert.equal(p.event_id, "e3");
+  assert.equal(p.action_source, "system_generated");
+});
+
 test("CRM stages are marked as CRM events and leave out IP and browser", () => {
   const p = metaPayload({ id: "e2", stage: "QUALIFIED", eventTime }, lead, { ...contact, contactPhone: null });
   assert.equal(p.event_name, "QualifiedLead");

@@ -23,7 +23,7 @@
 import type { Invoice, PaymentSubmission, PlatformSettings, PrismaClient, Vendor } from "@followy/db";
 import { DAY } from "./rules.ts";
 import { notifyInvoiceIssued, notifyInvoicePaid, notifyPaymentRejected, notifyVendorApproved } from "./notify.ts";
-import { reportStage } from "./meta.ts";
+import { flushMetaEvents, reportStage } from "./meta.ts";
 
 export const DEFAULT_SETTINGS = {
   baseFee: 1000,
@@ -179,15 +179,42 @@ export async function rejectPayment(db: PrismaClient, submissionId: string, reas
   await notifyPaymentRejected(db, submissionId);
 }
 
-/** Owner approves a website signup: the free trial starts now. */
+/** Owner approves a website signup, also one declined earlier: the free trial starts now. */
 export async function approveVendor(db: PrismaClient, vendorId: string, now = new Date()) {
   const settings = await getSettings(db);
   await db.vendor.update({
-    where: { id: vendorId, status: "PENDING" },
+    where: { id: vendorId, status: { in: ["PENDING", "REJECTED"] } },
     data: { status: "TRIAL", activatedAt: now, trialEndsAt: new Date(now.getTime() + settings.trialDays * DAY) },
   });
   await notifyVendorApproved(db, vendorId);
   await reportStage(db, vendorId, "QUALIFIED", now);
+}
+
+/** Owner declines a website signup: it is kept as rejected and Meta is told it was a poor lead. */
+export async function declineVendor(db: PrismaClient, vendorId: string) {
+  await db.vendor.update({ where: { id: vendorId, status: "PENDING" }, data: { status: "REJECTED" } });
+  await reportStage(db, vendorId, "DISQUALIFIED");
+}
+
+/**
+ * Remove a vendor and all its data for good. A signup that was never approved
+ * is first reported to Meta as a poor lead. If Meta can't be told, nothing is
+ * deleted and its error is returned, unless `skipMeta` is set.
+ */
+export async function removeVendor(db: PrismaClient, vendorId: string, skipMeta = false): Promise<string | null> {
+  const vendor = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
+  if (!skipMeta) {
+    if (vendor.status === "PENDING" || vendor.status === "REJECTED") await reportStage(db, vendorId, "DISQUALIFIED");
+    const error = await flushMetaEvents(db, vendorId);
+    if (error) return error;
+  }
+  await db.vendor.delete({ where: { id: vendorId } });
+  return null;
+}
+
+/** Owner pauses a brand by hand. Billing stops until the hold is lifted. */
+export async function holdVendor(db: PrismaClient, vendorId: string) {
+  await db.vendor.update({ where: { id: vendorId, status: { in: ["TRIAL", "ACTIVE", "SUSPENDED"] } }, data: { status: "ON_HOLD" } });
 }
 
 /** Owner cancels an invoice (e.g. billed by mistake). Turns access back on if nothing else is overdue. */
@@ -201,17 +228,19 @@ export async function voidInvoice(db: PrismaClient, invoiceId: string) {
 }
 
 /**
- * Owner turns a suspended vendor back on by hand before they pay. Unpaid
- * invoices get a fresh payment window, so the hourly billing job doesn't
- * suspend them again straight away.
+ * Owner turns a suspended or held vendor back on by hand. Late invoices get a
+ * fresh payment window, so the hourly billing job doesn't suspend them again
+ * straight away.
  */
 export async function resumeVendor(db: PrismaClient, vendorId: string, now = new Date()) {
   const settings = await getSettings(db);
   await db.invoice.updateMany({
-    where: { vendorId, status: "OVERDUE" },
+    where: { vendorId, OR: [{ status: "OVERDUE" }, { status: "DUE", dueAt: { lt: now } }] },
     data: { status: "DUE", dueAt: new Date(now.getTime() + settings.payDays * DAY) },
   });
-  await db.vendor.update({ where: { id: vendorId }, data: { status: "ACTIVE" } });
+  const vendor = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
+  const onTrial = vendor.trialEndsAt !== null && vendor.trialEndsAt > now;
+  await db.vendor.update({ where: { id: vendorId, status: { in: ["SUSPENDED", "ON_HOLD", "CANCELLED"] } }, data: { status: onTrial ? "TRIAL" : "ACTIVE" } });
 }
 
 /** Owner marks an invoice paid without a screenshot (e.g. paid in cash). */
@@ -225,7 +254,7 @@ export async function markInvoicePaid(db: PrismaClient, invoiceId: string, refer
   await reportStage(db, inv.vendorId, "CUSTOMER");
 }
 
-export type BillingTone = "pending" | "trial" | "paid" | "due" | "review" | "overdue" | "suspended";
+export type BillingTone = "pending" | "rejected" | "hold" | "trial" | "paid" | "due" | "review" | "overdue" | "suspended";
 
 /** One label for a vendor's billing state, used by both the vendor and owner apps. */
 export function billingState(
@@ -235,6 +264,8 @@ export function billingState(
   now = new Date(),
 ): { tone: BillingTone; label: string } {
   if (vendor.status === "PENDING") return { tone: "pending", label: "Waiting for approval" };
+  if (vendor.status === "REJECTED") return { tone: "rejected", label: "Rejected" };
+  if (vendor.status === "ON_HOLD") return { tone: "hold", label: "On hold" };
   if (vendor.status === "SUSPENDED") return { tone: "suspended", label: "Suspended" };
   const open = invoices.filter((i) => i.status === "DUE" || i.status === "OVERDUE");
   const reviewing = new Set(submissions.filter((s) => s.status === "SUBMITTED").map((s) => s.invoiceId));
@@ -250,6 +281,8 @@ export function billingState(
 /** Colours for billing badges (brand palette). */
 export const BILLING_TONE_STYLE: Record<BillingTone, { bg: string; fg: string }> = {
   pending: { bg: "#FCEBC2", fg: "#7A5410" },
+  rejected: { bg: "#FFE1DC", fg: "#9A2E22" },
+  hold: { bg: "#13212E", fg: "#F7F3EC" },
   trial: { bg: "#E4E7EB", fg: "#13212E" },
   paid: { bg: "#D7EFEA", fg: "#0A5F52" },
   due: { bg: "#FCEBC2", fg: "#7A5410" },

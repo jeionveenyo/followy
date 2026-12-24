@@ -140,7 +140,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   customer_updated: "Updated a customer", customers_assigned: "Assigned customers", agent_added: "Added an agent", agent_access_changed: "Changed agent access",
   agent_activated: "Turned an agent on", agent_paused: "Paused an agent", agent_password_reset: "Reset an agent's password", password_changed: "Changed password",
   brand_updated: "Edited business profile", customer_deleted: "Deleted a customer",
-  owner_approved: "Followy approved the account", owner_suspended: "Followy paused access", owner_resumed: "Followy turned access on",
+  owner_approved: "Followy approved the account", owner_declined: "Followy declined the sign-up", owner_held: "Followy put the account on hold", owner_suspended: "Followy paused access", owner_resumed: "Followy turned access on",
   owner_trial_extended: "Followy extended the free trial", owner_password_reset: "Followy reset the admin password", owner_details_edited: "Followy updated brand details",
   owner_payment_approved: "Followy approved a payment", owner_payment_rejected: "Followy rejected a payment", owner_invoice_paid: "Followy marked an invoice paid",
   owner_invoice_voided: "Followy voided an invoice",
