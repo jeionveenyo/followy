@@ -68,7 +68,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
             <dt className="text-muted">Page or website</dt><dd className="m-0 break-all">{profile?.website ? <BrandLink link={profile.website} /> : "–"}</dd>
             <dt className="text-muted">Address</dt><dd className="m-0">{profile?.address ?? "–"}</dd>
             <dt className="text-muted">Signed up</dt><dd className="m-0">{dateTime(v.createdAt)}</dd>
-            <dt className="text-muted">{signup ? "Approved" : "Access since"}</dt><dd className="m-0">{v.status === "REJECTED" ? "Declined" : v.status === "PENDING" ? "Not yet" : dateTime(v.activatedAt)}</dd>
+            <dt className="text-muted">{signup ? "Approved" : "Access since"}</dt><dd className="m-0">{v.status === "REJECTED" ? "No, declined" : v.status === "PENDING" ? "Not yet" : dateTime(v.activatedAt)}</dd>
             <dt className="text-muted">Free trial</dt><dd className="m-0">{v.trialEndsAt ? `Until ${shortDate(v.trialEndsAt)}` : v.status === "PENDING" ? "Starts when you approve" : "–"}</dd>
             <dt className="text-muted">Last active</dt><dd className="m-0">{v.lastActiveAt ? relative(v.lastActiveAt) : "Never"}</dd>
           </dl>
