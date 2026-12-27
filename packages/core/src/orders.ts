@@ -96,17 +96,16 @@ export async function saveLogistics(
   return order;
 }
 
-/** `recalcCustomer` for many customers in one statement (courier files and syncs). Keep the two the same. */
+/**
+ * `recalcCustomer` for many customers at once (courier files and syncs). Keep the two the same.
+ * MATERIALIZED and small batches: right after a big import Postgres has no fresh
+ * statistics and would otherwise recount everything once per customer.
+ */
 export async function recalcCustomers(vendorId: string, customerIds: string[]) {
-  for (let i = 0; i < customerIds.length; i += 5000) {
-    const ids = customerIds.slice(i, i + 5000);
+  for (let i = 0; i < customerIds.length; i += 1000) {
+    const ids = customerIds.slice(i, i + 1000);
     await vendorExecute(vendorId, Prisma.sql`
-      UPDATE "Customer" c SET
-        "totalOrders" = t.total, "pendingOrders" = t.pending, "deliveredOrders" = t.delivered,
-        "returnedOrders" = t.returned, "cancelledOrders" = t.cancelled, "paidReturnOrders" = t.paid,
-        "orderedAmount" = t.ordered, "deliveredAmount" = t.received,
-        "firstPurchaseAt" = t.first, "lastPurchaseAt" = t.last, "updatedAt" = (now() AT TIME ZONE 'utc')
-      FROM (
+      WITH t AS MATERIALIZED (
         SELECT "customerId", count(*)::int AS total,
           count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
           count(*) FILTER (WHERE status = 'DELIVERED')::int AS delivered,
@@ -116,8 +115,14 @@ export async function recalcCustomers(vendorId: string, customerIds: string[]) {
           coalesce(sum(amount), 0)::int AS ordered,
           coalesce(sum(coalesce("collectedAmount", amount)) FILTER (WHERE status = 'DELIVERED'), 0)::int AS received,
           min("orderedAt") AS first, max("orderedAt") AS last
-        FROM "Order" WHERE "customerId" = ANY(${ids}) GROUP BY "customerId"
-      ) t WHERE c.id = t."customerId"`);
+        FROM "Order" WHERE "vendorId" = ${vendorId} AND "customerId" = ANY(${ids}) GROUP BY "customerId"
+      )
+      UPDATE "Customer" c SET
+        "totalOrders" = t.total, "pendingOrders" = t.pending, "deliveredOrders" = t.delivered,
+        "returnedOrders" = t.returned, "cancelledOrders" = t.cancelled, "paidReturnOrders" = t.paid,
+        "orderedAmount" = t.ordered, "deliveredAmount" = t.received,
+        "firstPurchaseAt" = t.first, "lastPurchaseAt" = t.last, "updatedAt" = (now() AT TIME ZONE 'utc')
+      FROM t WHERE c.id = t."customerId"`);
   }
 }
 

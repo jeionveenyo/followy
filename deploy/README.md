@@ -40,3 +40,22 @@ Website signups, approvals and first payments are reported to the Meta dataset
 (`packages/core/src/meta.ts`). Connect it once in the owner console: Settings >
 Meta ads lead quality, with a Conversions API token from Events Manager. The
 hourly billing cron job retries anything Meta didn't accept.
+
+## Courier data and AI
+
+Courier files, API syncs and customer histories are handled by a background loop
+inside the vendor app (`apps/vendor/src/lib/courier-worker.ts`); there is no
+extra process to run. The list of work is in the database, so a restart loses
+nothing. Errors are in `pm2 logs vendor`.
+
+- **Claude key**: owner console, Settings > AI (Claude API). Without a key or
+  credit, Excel and CSV files are read by Followy's own rules and histories are
+  calculated texts; PDFs and photos wait for the key.
+- **Courier keys**: each brand's Courier data page, or the owner console's
+  Courier data page for a chosen brand.
+- **Webhooks** arrive at `https://<vendor app>/hooks/courier/<brand>/<secret>`.
+  The brand finds its full address on its Courier data page.
+
+What each courier's API can and can't deliver is described at the top of
+`packages/core/src/courier/api.ts`. `pnpm --filter @followy/core test:db` runs
+the whole flow against a local database with stand-in couriers.

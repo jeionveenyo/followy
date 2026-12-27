@@ -171,7 +171,7 @@ export async function readCourierFile(
 /** Columns with an unmistakable name that Claude left out are used after all. */
 function complete(answer: Mapping, guess: Mapping): Mapping {
   const used = new Set(Object.values(answer.columns));
-  const sure: Field[] = ["name", "address", "consignmentId", "trackingCode", "invoice", "status", "bookedAt", "decidedAt"];
+  const sure: Field[] = ["name", "address", "consignmentId", "trackingCode", "invoice", "collected", "status", "bookedAt", "decidedAt"];
   for (const f of FIELDS) {
     const col = guess.columns[f];
     if (sure.includes(f) && col !== undefined && answer.columns[f] === undefined && !used.has(col)) { answer.columns[f] = col; used.add(col); }
