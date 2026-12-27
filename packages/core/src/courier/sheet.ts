@@ -122,8 +122,8 @@ const NAMES: Record<Field, RegExp> = {
   amount: /^cod$|cod(amount|value)?$|collectable|collectible|cashcollection|amounttocollect|cashondelivery/,
   price: /^(total)?(order|product|item|parcel|selling|sale|declared)?(price|value|amount|total|bill)$/,
   status: /^(delivery|order|parcel|current|consignment|shipment|last|final)?status$|^state$|অবস্থা|স্ট্যাটাস/,
-  bookedAt: /^(created|order|booking|booked|entry|pickup|picked|placed|consignment|parcel|creation|invoice)?(date|time|datetime|at|on)$|^(created|placed|booked|ordered)(date|at|on)|তারিখ/,
-  decidedAt: /^(delivered|delivery|completed|returned|updated|update|closed|laststatus|statusupdated?)(date|time|at|on)/,
+  bookedAt: /^(created|order|booking|booked|entry|pickup|picked|placed|consignment|parcel|creation|invoice)?(date|time|datetime|at|on)$|^(order|parcel|consignment|entry)?(created|creation|placed|booked|ordered)(date|time|at|on)|তারিখ/,
+  decidedAt: /^(order|parcel|consignment)?(delivered|delivery|completed|returned|updated|update|closed|laststatus|statusupdated?)(date|time|at|on)/,
   courier: /^(courier|carrier|logistics?|deliverypartner)(name|company|partner)?$|^deliveredby$/,
 };
 
@@ -203,7 +203,7 @@ export function maskedSample(sheet: Sheet, headerRow: number) {
   return Array.from({ length: width }, (_, c) => {
     const cells = body.map((r) => r[c]).filter((v) => clean(v));
     const distinct = new Set(cells.slice(0, 5000).map(clean));
-    const wordy = [...distinct].every((v) => v.length <= 40 && !readPhone(v) && !/@|\d{4,}/.test(v));
+    const wordy = [...distinct].every((v) => v.length <= 30 && !/[@,\d]/.test(v));
     const repeats = cells.length >= 20 && distinct.size <= 25 && distinct.size <= cells.length / 5;
     // Never a column named after a person or a place, and never free text that happens to contain a status word.
     const personal = (["name", "phone", "email", "address", "products"] as const).some((f) => NAMES[f].test(headerKey(sheet.rows[headerRow]?.[c] ?? null)));
