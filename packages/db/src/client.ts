@@ -10,7 +10,7 @@
  * Never import `ownerOnlyDb` from an app. It is for migrations and seeding.
  */
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/client.ts";
+import { Prisma, PrismaClient } from "./generated/client.ts";
 
 type Role = "vendor" | "admin" | "owner";
 
@@ -58,6 +58,25 @@ export function createVendorDb(vendorId: string) {
 }
 
 export type VendorDb = ReturnType<typeof createVendorDb>;
+
+/**
+ * Run one SQL statement as one vendor, under the same Row Level Security. For
+ * bulk work only: `createVendorDb(...).$executeRaw` does not set the vendor.
+ */
+export async function vendorExecute(vendorId: string, sql: Prisma.Sql): Promise<number> {
+  const prisma = baseClient("vendor");
+  const [, count] = await prisma.$transaction([
+    prisma.$executeRaw`SELECT set_config('app.vendor_id', ${vendorId}, TRUE)`,
+    prisma.$executeRaw(sql),
+  ]);
+  return count;
+}
+
+/** Brands with courier files, syncs or histories waiting (background job in the vendor app). */
+export async function courierWorkQueue(): Promise<string[]> {
+  const rows = await baseClient("vendor").$queryRaw<Array<{ vendorId: string }>>`SELECT "vendorId" FROM courier_work_queue()`;
+  return rows.map((r) => r.vendorId);
+}
 
 /** Owner console client. Lazily created so other apps never need its URL. */
 export function adminDb(): PrismaClient {

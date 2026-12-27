@@ -1,5 +1,5 @@
 import { can } from "@followy/auth";
-import { PERMISSIONS, activityLabel } from "@followy/core";
+import { LEVEL_FROM_ORDERS, PERMISSIONS, activityLabel } from "@followy/core";
 import { Card, CardTitle, Chip, PageHeader, TableBox, buttonClass, dateTime } from "@followy/ui";
 import { BrandForm, PasswordForm } from "@/components/settings-forms";
 import { vendorContext } from "@/lib/session";
@@ -39,6 +39,7 @@ export default async function SettingsPage() {
         <Card className="flex flex-col gap-3">
           <CardTitle>Priority Levels</CardTitle>
           <div className="flex flex-wrap gap-2">{levels.map((l) => <Chip key={l.id} style={{ bg: `${l.color}22`, fg: l.color }}>{l.name}</Chip>)}</div>
+          <p className="m-0 text-[13px] text-body">Set automatically from delivered orders: {LEVEL_FROM_ORDERS.special} or more is Special, {LEVEL_FROM_ORDERS.priority} or more is Priority, fewer is Regular. Every change is written on the customer&apos;s timeline. Alert and Fake are set by your team and are never changed automatically.</p>
           <CardTitle className="mt-2">Couriers</CardTitle>
           <div className="flex flex-wrap gap-2">{couriers.map((c) => <Chip key={c.id}>{c.name}</Chip>)}</div>
         </Card>

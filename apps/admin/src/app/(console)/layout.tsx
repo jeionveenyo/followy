@@ -5,6 +5,7 @@ import { signOut } from "./actions";
 const nav: NavItem[] = [
   { href: "/", label: "Overview", icon: "dashboard" },
   { href: "/vendors", label: "Vendors", icon: "vendors" },
+  { href: "/couriers", label: "Courier data", icon: "couriers" },
   { href: "/invoices", label: "Invoices", icon: "invoices" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];

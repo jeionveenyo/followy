@@ -5,15 +5,21 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./rules": "./src/rules.ts"
+    "./rules": "./src/rules.ts",
+    "./courier": "./src/courier/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/**/*.test.ts"
+    "test": "node --test --experimental-strip-types 'src/**/*.test.ts'",
+    "test:db": "FOLLOWY_DB_TEST=1 node --env-file=../../.env --test --experimental-strip-types src/courier/flow.db.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@e965/xlsx": "^0.20.3",
     "@followy/db": "workspace:*",
-    "@followy/mail": "workspace:*"
+    "@followy/mail": "workspace:*",
+    "pdf-lib": "^1.17.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@followy/config": "workspace:*",

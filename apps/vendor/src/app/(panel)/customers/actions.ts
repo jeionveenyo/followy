@@ -39,7 +39,6 @@ export async function loadUpdateData(customerId: string) {
     delivered: customer.deliveredOrders,
     returned: customer.returnedOrders,
     cancelled: customer.cancelledOrders,
-    deliveredAmount: customer.deliveredAmount,
   });
   return {
     reason: (lastFollowUp && key.decrypt(lastFollowUp.suggestionEnc)) || nextCallSuggestion(customer.lastMood, snapshot),

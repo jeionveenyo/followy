@@ -95,6 +95,7 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <Item label="District" value={c.district ?? "—"} />
               <div className="col-span-2"><dt className="text-xs text-muted">Address (as the customer wrote it)</dt><dd className="m-0 mt-0.5">{c.address ?? "—"}</dd></div>
               <Item label="First purchase" value={shortDate(c.firstPurchaseAt)} />
+              <Item label="Onboarded to Followy" value={shortDate(c.createdAt)} />
               <Item label="Last purchase" value={daysAgo(c.lastPurchaseAt, now)} />
               <Item label="Average gap between orders" value={c.avgGapDays !== null ? `${c.avgGapDays} days` : "—"} />
               <Item label="Last follow-up" value={c.lastFollowUpAt ? daysAgo(c.lastFollowUpAt, now) : "Never"} />
@@ -107,7 +108,7 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <Tile label="Total orders" value={num(c.totalOrders)} bg="#FBF8F3" />
               <Tile label="Pending decision" value={num(c.pendingOrders)} bg="#FCEBC2" fg="#7A5410" />
               <Tile label="Delivered" value={num(c.deliveredOrders)} bg="#E6F4F1" fg="#0E7C6B" lfg="#0A5F52" />
-              <Tile label="Returned" value={num(c.returnedOrders)} bg="#FDF5E2" fg="#8A5F0D" lfg="#7A5410" />
+              <Tile label={c.paidReturnOrders ? `Returned (${num(c.paidReturnOrders)} paid)` : "Returned"} value={num(c.returnedOrders)} bg="#FDF5E2" fg="#8A5F0D" lfg="#7A5410" />
               <Tile label="Cancelled" value={num(c.cancelledOrders)} bg="#FFF1EE" fg="#B4382A" lfg="#9A2E22" />
               <div className="rounded-[10px] bg-sand-2 p-3">
                 <div className="text-xs text-muted">Delivery rating</div>
@@ -152,20 +153,20 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <ol className="m-0 flex list-none flex-col p-0">
                 {c.followUps.map((f) => {
                   const mood = f.mood ? MOOD[f.mood] : null;
-                  const icon = f.summary ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : "@";
+                  const icon = f.summary || f.outcome === "LEVEL" ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : "@";
                   return (
                     <li key={f.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
-                        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full text-xs font-bold" style={f.summary ? { background: "#D7EFEA", color: "#0A5F52" } : { background: "#F1ECE3", color: "#334155" }}>{icon}</span>
+                        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full text-xs font-bold" style={icon === "AI" ? { background: "#D7EFEA", color: "#0A5F52" } : { background: "#F1ECE3", color: "#334155" }}>{icon}</span>
                         <span aria-hidden="true" className="min-h-4 w-0.5 flex-1 bg-line" />
                       </div>
                       <div className="min-w-0 flex-1 pb-[18px]">
                         <div className="flex flex-wrap items-center gap-2">
                           <strong>{f.agent}</strong>
-                          <span className="text-xs text-muted">{dateTime(f.createdAt)} · {f.outcome === "NOTE" ? "Note" : `${CHANNEL[f.channel].label} · ${OUTCOME[f.outcome]}`}</span>
+                          <span className="text-xs text-muted">{dateTime(f.createdAt)} · {f.outcome === "NOTE" ? "Note" : f.outcome === "HISTORY" ? "First history from courier records" : f.outcome === "LEVEL" ? "Automatic message" : `${CHANNEL[f.channel].label} · ${OUTCOME[f.outcome]}`}</span>
                           {mood && <Chip style={mood.chip}>{mood.label}</Chip>}
                         </div>
-                        {f.summary && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]"><strong>Voice summary:</strong> {f.summary}</p>}
+                        {f.summary && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]">{f.outcome !== "HISTORY" && <strong>Voice summary: </strong>}{f.summary}</p>}
                         {f.note && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]">{f.note}</p>}
                         {!f.summary && !f.note && <p className="m-0 mt-1.5 text-muted">{OUTCOME[f.outcome]}.</p>}
                       </div>
@@ -192,8 +193,8 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               {c.orders.filter((o) => o.courier || o.consignmentId || o.sentAt).map((o) => (
                 <tr key={o.id}>
                   <th scope="row">{o.courier ?? "—"}</th><td>{o.label}</td><td>{o.consignmentId ?? "—"}</td><td>{dayMonth(o.sentAt)}</td>
-                  <td>{o.status === "RETURNED" ? `Returned ${dayMonth(o.decidedAt)}` : o.status === "CANCELLED" ? "Cancelled" : o.deliveryDate ? dayMonth(o.deliveryDate) : o.status === "PENDING" ? "On the way" : "—"}</td>
-                  <td>{o.enteredBy ?? "—"}</td>
+                  <td>{o.status === "RETURNED" ? `${o.paidReturn ? "Paid return" : "Returned"} ${dayMonth(o.decidedAt)}` : o.status === "CANCELLED" ? "Cancelled" : o.deliveryDate ? dayMonth(o.deliveryDate) : o.status === "PENDING" ? "On the way" : "—"}</td>
+                  <td>{o.enteredBy ?? (o.fromCourier ? "Courier data" : "—")}</td>
                   <td><button type="button" onClick={() => setLogistics(o.id)} className="cursor-pointer border-0 bg-transparent font-semibold text-teal">Edit</button></td>
                 </tr>
               ))}

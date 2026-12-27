@@ -70,6 +70,17 @@ body {
 .table-box::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; border: 3px solid #fff; }
 .table-box::-webkit-scrollbar-track { background: #f1ece3; }
 
+/* Page table (packages/ui page-table.tsx): scrolls with the page, header row
+   sticky at the top of the window, left-right scrollbar and page links at the bottom. */
+.page-table-strip { position: sticky; top: 0; z-index: 3; overflow: hidden; border-radius: 9px 9px 0 0; }
+.page-table-body { overflow-x: auto; scrollbar-width: none; border-radius: 9px; }
+.page-table-body::-webkit-scrollbar { display: none; }
+.page-table-foot { position: sticky; bottom: 0; z-index: 3; overflow: hidden; background: #fff; border-radius: 0 0 9px 9px; }
+.page-table-bar { overflow-x: scroll; overflow-y: hidden; height: 14px; background: #f1ece3; }
+.page-table-bar[hidden] { display: none; }
+/* Keyboard focus is in the real header row, so show that one. */
+.page-table:has(.page-table-body thead :focus-visible) .page-table-strip { visibility: hidden; }
+
 select, input, textarea { font: inherit; }
 
 @keyframes rec-pulse { from { opacity: 1; } to { opacity: 0.4; } }

@@ -2,7 +2,7 @@
  * Read queries for the Customers pages. Writes live in each page's actions.ts
  * and the business rules in @followy/core.
  */
-import { customerLabel, deliveryRating, DAY, endOfTodayDhaka, ORDER_DECISION_AFTER_DAYS, orderLabel, readCustomer, suggestChannel } from "@followy/core";
+import { customerLabel, deliveryRating, DAY, endOfTodayDhaka, levelChangeText, ORDER_DECISION_AFTER_DAYS, orderLabel, readCustomer, suggestChannel } from "@followy/core";
 import type { Channel, Prisma } from "@followy/db";
 import { customerScope, vendorContext } from "@/lib/session";
 
@@ -152,6 +152,8 @@ export async function listCustomers(filters: CustomerFilters) {
         orderedAmount: c.orderedAmount,
         deliveredAmount: c.deliveredAmount,
         since: c.firstPurchaseAt ?? c.createdAt,
+        /** When the customer was first saved in Followy, by hand, file or sync. */
+        onboardedAt: c.createdAt,
         lastPurchaseAt: c.lastPurchaseAt,
         lastFollowUpAt: c.lastFollowUpAt,
         lastMood: c.lastMood,
@@ -261,18 +263,21 @@ export async function getCustomerProfile(id: string) {
       sentAt: o.sentAt,
       deliveryDate: o.deliveryDate,
       decidedAt: o.decidedAt,
+      paidReturn: o.paidReturn,
+      fromCourier: !!o.importKey,
       enteredBy: o.logisticsBy?.name ?? null,
     })),
     tasks: c.tasks.map((t) => ({ id: t.id, reason: t.reason, dueAt: t.dueAt, note: key.decrypt(t.noteEnc), assignedTo: t.assignedTo?.name ?? null })),
     specialDates: c.specialDates,
-    followUps: c.followUps.map((f) => ({
+    // The first history is saved a moment after the level it led to, but comes first.
+    followUps: c.followUps.sort((a, b) => timelineTime(b) - timelineTime(a)).map((f) => ({
       id: f.id,
       createdAt: f.createdAt,
-      agent: f.agent?.name ?? "Removed user",
+      agent: f.outcome === "HISTORY" ? "Followy AI" : f.outcome === "LEVEL" ? "Followy system" : (f.agent?.name ?? "Removed user"),
       channel: f.channel,
       outcome: f.outcome,
       mood: f.mood,
-      note: key.decrypt(f.noteEnc),
+      note: f.outcome === "LEVEL" ? levelChangeText({ from: f.levelFrom ?? "Regular", to: f.levelTo ?? "Regular", orders: f.levelOrders ?? 0 }) : key.decrypt(f.noteEnc),
       summary: key.decrypt(f.summaryEnc),
       suggestion: key.decrypt(f.suggestionEnc),
     })),
@@ -280,3 +285,5 @@ export async function getCustomerProfile(id: string) {
 }
 
 export type CustomerProfile = NonNullable<Awaited<ReturnType<typeof getCustomerProfile>>>;
+
+const timelineTime = (f: { createdAt: Date; outcome: string }) => f.createdAt.getTime() - (f.outcome === "HISTORY" ? 10 * 60_000 : 0);
