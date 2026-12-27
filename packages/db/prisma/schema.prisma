@@ -628,7 +628,7 @@ model CourierConnection {
   syncStartedAt    DateTime?
   lastSyncAt       DateTime?
   lastError        String?
-  /// Steadfast: past payouts were read for older parcels.
+  /// Steadfast: when payouts were last read for parcels that are no longer moving.
   backfilledAt     DateTime?
   addedByOwner     Boolean     @default(false)
   createdAt        DateTime    @default(now())

@@ -2,7 +2,9 @@
  * One sync of one courier connection.
  *
  *   Steadfast  every parcel that is still moving, then the parcels that have
- *              left that list; the first time also past payouts.
+ *              left that list, then payouts: all of them the first time,
+ *              later the newest ones once a day. A parcel that was delivered
+ *              but not paid out when the brand connected is only found there.
  *   Pathao     the status of parcels Followy knows. New ones need a file,
  *              because Pathao never tells the customer's phone.
  *   RedX       the status of known parcels, and new ones its webhook named.
@@ -27,6 +29,8 @@ const CHECKS: Record<CourierKind, { most: number; pause: number }> = {
 };
 /** Couriers forget parcels after about three months. */
 const CHECK_FOR = 100 * DAY;
+/** How often Steadfast's newest payouts are read again. "Sync now" always does. */
+const PAYOUTS_EVERY = DAY;
 
 type Run = { ctx: BrandContext; connection: CourierConnection; credentials: Credentials; results: SaveResult[]; alive: () => Promise<void> };
 
@@ -162,8 +166,9 @@ async function syncSteadfast(run: Run): Promise<boolean> {
   const gone = (await ordersToCheck(run)).filter((o) => !o.consignmentId || !active.has(o.consignmentId));
   const more = await checkOrders(run, gone, async (o) => answerOf(await api.status(o.consignmentId, o.trackingCode), "STEADFAST"));
 
-  if (!run.connection.backfilledAt) {
-    for (let page = 1; page <= 100; page++) {
+  const { backfilledAt, syncRequestedAt } = run.connection;
+  if (!backfilledAt || syncRequestedAt || backfilledAt.getTime() < Date.now() - PAYOUTS_EVERY) {
+    for (let page = 1; page <= (backfilledAt ? 1 : 100); page++) {
       const ids = await api.payments(page);
       if (!ids.length) break;
       const parcels: ApiParcel[] = [];

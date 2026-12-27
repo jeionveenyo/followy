@@ -255,6 +255,22 @@ test("Steadfast: active parcels, finished ones and past payouts", { skip }, asyn
   const conn = o.connections.find((x) => x.kind === "STEADFAST")!;
   assert.deepEqual([conn.lastError, conn.keyHint, !!conn.lastSyncAt], [null, "••••4567", true]);
   assert.equal(o.imports[0]!.fileName, null);
+
+  // Delivered before the brand connected, paid out after: only a later payout names it.
+  steadfast.payouts["89"] = [parcel(295, "01711777002", "delivered", "2026-03-01T00:00:00.000000Z")];
+  const soon = () => db.courierConnection.updateMany({ where: { kind: "STEADFAST" }, data: { nextSyncAt: new Date() } });
+  await soon();
+  await work();
+  assert.equal(await db.customer.count({ where: { phoneHash: key.hash("phone", "01711777002") } }), 0);
+  await db.courierConnection.updateMany({ where: { kind: "STEADFAST" }, data: { backfilledAt: new Date(Date.now() - 25 * 3_600_000) } });
+  await soon();
+  await work();
+  assert.equal((await byPhone("01711777002")).deliveredOrders, 1);
+  // Reading the same payouts again changes nothing.
+  const syncs = await db.courierImport.count();
+  await requestSync(brand, "STEADFAST");
+  await work();
+  assert.equal(await db.courierImport.count(), syncs);
 });
 
 test("Pathao: known parcels by status, webhook for new ones", { skip }, async () => {
