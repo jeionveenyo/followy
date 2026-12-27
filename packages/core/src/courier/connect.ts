@@ -6,9 +6,9 @@
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createVendorDb, VendorKey, type CourierKind, type OrderStatus, type PrismaClient, type VendorDb } from "@followy/db";
-import { COURIER_FILE_MAX_BYTES, CourierFileError, isPdfOrImage } from "./sheet.ts";
-import { COURIER_KINDS } from "./status.ts";
-import { CourierApiError, readCredentials, testCredentials, text, type Credentials } from "./api.ts";
+import { COURIER_FILE_MAX_BYTES, CourierFileError, isPdfOrImage, type SkipReason } from "./sheet.ts";
+import { COURIER_KINDS, COURIER_NAME } from "./status.ts";
+import { CourierApiError, CREDENTIALS, readCredentials, testCredentials, text, type Credentials } from "./api.ts";
 
 type CourierDb = Pick<PrismaClient, "courierImport" | "courierConnection">;
 type Brand = { db: VendorDb | PrismaClient; key: VendorKey; vendorId: string; byOwner: boolean };
@@ -119,4 +119,54 @@ export async function receiveCourierWebhook(vendorId: string, secret: string, bo
   const soon = new Date(Date.now() + 2 * 60_000);
   await db.courierConnection.updateMany({ where: { id: connection.id, nextSyncAt: { gt: soon } }, data: { nextSyncAt: soon } });
   return ok;
+}
+
+// ── For the page both panels share ────────────────────────────
+
+type Overview = Awaited<ReturnType<typeof courierOverview>>;
+
+/** The overview in the shape of the shared page (packages/ui courier-center). */
+export function courierPageData(o: Overview, extra: { webhookUrls?: Partial<Record<CourierKind, string>>; waiting?: Partial<Record<CourierKind, number>> } = {}) {
+  return {
+    couriers: COURIER_KINDS.map((kind) => {
+      const c = o.connections.find((x) => x.kind === kind);
+      return {
+        kind, name: COURIER_NAME[kind], fields: CREDENTIALS[kind],
+        connection: c ? { keyHint: c.keyHint, autoSync: c.autoSync, syncing: !!(c.syncRequestedAt || c.syncStartedAt), lastSyncAt: c.lastSyncAt, lastError: c.lastError, addedByOwner: c.addedByOwner } : null,
+        webhookUrl: extra.webhookUrls?.[kind] ?? null,
+        waiting: extra.waiting?.[kind] ?? 0,
+      };
+    }),
+    imports: o.imports.map((i) => ({ ...i, skipped: i.skipped as SkipReason[] })),
+  };
+}
+
+export type CourierFormResult = { ok?: string; error?: string };
+
+/** The upload form → a queued file. `done` runs once it is saved (activity log). */
+export async function uploadFromForm(brand: Brand, form: FormData, done: (fileName: string) => Promise<unknown>): Promise<CourierFormResult> {
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a file first." };
+  try {
+    await queueCourierFile(brand, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), courier: asCourierKind(form.get("courier")), assumeStatus: asAssumedStatus(form.get("contains")) });
+  } catch (error) {
+    if (error instanceof CourierFileError) return { error: error.message };
+    throw error;
+  }
+  await done(file.name.slice(-120));
+  return { ok: "Uploaded. The result shows below in a moment; you can leave this page." };
+}
+
+/** The keys form → a tested, saved connection. */
+export async function connectFromForm(brand: Brand, form: FormData, done: (courier: string) => Promise<unknown>): Promise<CourierFormResult> {
+  const kind = asCourierKind(form.get("kind"));
+  if (!kind) return { error: "Choose a courier." };
+  try {
+    await connectCourier(brand, kind, (name) => String(form.get(name) ?? ""));
+  } catch (error) {
+    if (error instanceof CourierApiError) return { error: error.message };
+    throw error;
+  }
+  await done(COURIER_NAME[kind]);
+  return { ok: `${COURIER_NAME[kind]} accepted the keys. The first sync is running.` };
 }

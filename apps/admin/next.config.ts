@@ -8,7 +8,7 @@ config({ path: path.resolve(import.meta.dirname, "../../.env"), quiet: true });
 const nextConfig: NextConfig = {
   // Shared workspace packages are TypeScript source; let Next compile them.
   transpilePackages: ["@followy/ui", "@followy/db", "@followy/auth", "@followy/core", "@followy/mail"],
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: { serverActions: { bodySizeLimit: "12mb" } },
   serverExternalPackages: ["pg", "@prisma/client", "@prisma/adapter-pg"],
   turbopack: {
     root: path.resolve(import.meta.dirname, "../.."),

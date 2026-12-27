@@ -1,6 +1,8 @@
 import { getSettings, metaStatus } from "@followy/core";
+import { AI_MODELS } from "@followy/core/courier";
 import { adminDb } from "@followy/db";
 import { PageHeader } from "@followy/ui";
+import { AiSettingsCard } from "@/components/ai-settings";
 import { MetaSettings } from "@/components/meta-settings";
 import { EmailSettings, PasswordForm, SettingsForm } from "@/components/settings-forms";
 import { gmailCallbackUrl } from "@/lib/gmail-connect";
@@ -14,9 +16,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const s = await getSettings(adminDb());
   const mail = await adminDb().mailSettings.findUnique({ where: { id: 1 } });
   const meta = await metaStatus(adminDb());
+  const ai = await adminDb().aiSettings.findUnique({ where: { id: 1 }, select: { model: true, spentUsd: true, historiesWritten: true, filesRead: true, lastError: true } });
   return (
     <>
-      <PageHeader title="Settings" subtitle="Pricing, trial, payment rules, the bank account shown to vendors, email sending and Meta ads." />
+      <PageHeader title="Settings" subtitle="Pricing, trial, payment rules, the bank account shown to vendors, email sending, AI and Meta ads." />
       <SettingsForm s={s} />
       <EmailSettings
         m={{
@@ -31,6 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           result: gmail ?? null,
         }}
       />
+      <AiSettingsCard a={{ model: ai?.model ?? AI_MODELS[0].id, models: AI_MODELS.map((m) => ({ id: m.id, label: m.label })), usage: ai }} />
       <MetaSettings m={{ ...meta, datasetId: meta.datasetId ?? process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "" }} />
       <PasswordForm />
     </>

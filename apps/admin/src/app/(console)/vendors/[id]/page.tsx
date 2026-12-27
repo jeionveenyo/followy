@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { activityLabel } from "@followy/core";
-import { Card, CardTitle, Chip, EmptyState, PageHeader, StatGrid, StatTile, TableBox, dateTime, num, relative, shortDate, taka, timeOnly, toDhakaInput, RowLink } from "@followy/ui";
+import { Card, CardTitle, Chip, EmptyState, PageHeader, StatGrid, StatTile, TableBox, buttonClass, dateTime, num, relative, shortDate, taka, timeOnly, toDhakaInput, RowLink } from "@followy/ui";
 import { AdminChat } from "@/components/admin-chat";
 import { BrandLink } from "@/components/brand-link";
 import { VendorActions } from "@/components/vendor-actions";
@@ -46,7 +46,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
       <PageHeader
         title={v.name}
         subtitle={<><Link href="/vendors" className="text-teal">Vendors</Link> · {v.contactEmail}{v.contactPhone ? ` · ${v.contactPhone}` : ""}</>}
-        actions={<div className="flex items-center gap-2"><Chip style={VENDOR_STATUS_STYLE[v.status]}>{STATUS_LABEL[v.status] ?? v.status}</Chip><EditVendorButton v={{ id: v.id, name: v.name, contactEmail: v.contactEmail, contactPhone: v.contactPhone, loginEmail: admin?.email ?? null }} /></div>}
+        actions={<div className="flex items-center gap-2">{!signup && v.status !== "CANCELLED" && <Link href={`/couriers?vendor=${v.id}`} className={buttonClass("secondary", "sm")}>Courier data</Link>}<Chip style={VENDOR_STATUS_STYLE[v.status]}>{STATUS_LABEL[v.status] ?? v.status}</Chip><EditVendorButton v={{ id: v.id, name: v.name, contactEmail: v.contactEmail, contactPhone: v.contactPhone, loginEmail: admin?.email ?? null }} /></div>}
       />
       {signup && <VendorActions id={v.id} name={v.name} status={v.status} canExtend={false} />}
       <StatGrid>

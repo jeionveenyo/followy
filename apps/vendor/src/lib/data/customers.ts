@@ -261,6 +261,8 @@ export async function getCustomerProfile(id: string) {
       sentAt: o.sentAt,
       deliveryDate: o.deliveryDate,
       decidedAt: o.decidedAt,
+      paidReturn: o.paidReturn,
+      fromCourier: !!o.importKey,
       enteredBy: o.logisticsBy?.name ?? null,
     })),
     tasks: c.tasks.map((t) => ({ id: t.id, reason: t.reason, dueAt: t.dueAt, note: key.decrypt(t.noteEnc), assignedTo: t.assignedTo?.name ?? null })),
@@ -268,7 +270,7 @@ export async function getCustomerProfile(id: string) {
     followUps: c.followUps.map((f) => ({
       id: f.id,
       createdAt: f.createdAt,
-      agent: f.agent?.name ?? "Removed user",
+      agent: f.outcome === "HISTORY" ? "Followy AI" : (f.agent?.name ?? "Removed user"),
       channel: f.channel,
       outcome: f.outcome,
       mood: f.mood,

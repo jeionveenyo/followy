@@ -196,3 +196,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION courier_work_queue() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION courier_work_queue() TO followy_vendor;
+
+-- "Calls and notes" on the owner's brand page: the histories Followy writes don't count.
+CREATE OR REPLACE FUNCTION admin_vendor_stats(p_vendor_id text)
+RETURNS TABLE ("customersAdded" int, "ordersAdded" int, "followUps" int, "signIns" int)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT
+    (SELECT count(*) FROM "Customer" WHERE "vendorId" = p_vendor_id AND "createdAt" > now() - interval '30 days')::int,
+    (SELECT count(*) FROM "Order" WHERE "vendorId" = p_vendor_id AND "createdAt" > now() - interval '30 days')::int,
+    (SELECT count(*) FROM "FollowUp" WHERE "vendorId" = p_vendor_id AND outcome::text <> 'HISTORY' AND "createdAt" > now() - interval '30 days')::int,
+    (SELECT count(*) FROM "AuditLog" WHERE "vendorId" = p_vendor_id AND action = 'signed_in' AND "createdAt" > now() - interval '30 days')::int
+$$;

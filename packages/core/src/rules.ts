@@ -137,6 +137,7 @@ export const PERMISSIONS = {
 /** Labels for the activity log (vendor settings and owner console). */
 export const ACTIVITY_LABEL: Record<string, string> = {
   signed_in: "Signed in", customers_exported: "Exported customers", customer_created: "Added a customer", customer_merged: "Merged a customer", customers_imported: "Imported customers from CSV",
+  courier_file_uploaded: "Uploaded a courier file", courier_connected: "Connected a courier", courier_disconnected: "Disconnected a courier",
   customer_updated: "Updated a customer", customers_assigned: "Assigned customers", agent_added: "Added an agent", agent_access_changed: "Changed agent access",
   agent_activated: "Turned an agent on", agent_paused: "Paused an agent", agent_password_reset: "Reset an agent's password", password_changed: "Changed password",
   brand_updated: "Edited business profile", customer_deleted: "Deleted a customer",
@@ -144,6 +145,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   owner_trial_extended: "Followy extended the free trial", owner_password_reset: "Followy reset the admin password", owner_details_edited: "Followy updated brand details",
   owner_payment_approved: "Followy approved a payment", owner_payment_rejected: "Followy rejected a payment", owner_invoice_paid: "Followy marked an invoice paid",
   owner_invoice_voided: "Followy voided an invoice",
+  owner_courier_file: "Followy uploaded a courier file", owner_courier_connected: "Followy connected a courier", owner_courier_disconnected: "Followy disconnected a courier",
 };
 
 export function activityLabel(action: string) {

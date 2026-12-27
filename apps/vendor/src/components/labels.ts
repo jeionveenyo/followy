@@ -42,6 +42,7 @@ export const OUTCOME: Record<Outcome, string> = {
   NOT_INTERESTED: "Not interested",
   COMPLAINT: "Complaint",
   NOTE: "Note",
+  HISTORY: "First history",
 };
 
 export const CHANNEL: Record<Channel, { label: string; suggested: string; style: Tone }> = {
