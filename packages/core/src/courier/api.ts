@@ -57,7 +57,7 @@ export class CourierApiError extends Error {
 
 type Json = Record<string, unknown>;
 
-async function call(courier: string, url: string, init: { method?: string; headers: Record<string, string>; body?: object }): Promise<Json> {
+async function call(courier: string, url: string, init: { method?: string; headers: Record<string, string>; body?: object; timeout?: number }): Promise<Json> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -65,7 +65,7 @@ async function call(courier: string, url: string, init: { method?: string; heade
       headers: { accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}), ...init.headers },
       ...(init.body ? { body: JSON.stringify(init.body) } : {}),
       redirect: "error",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(init.timeout ?? 20_000),
     });
   } catch {
     throw new CourierApiError(`${courier} could not be reached. Followy tries again later.`, "down");
@@ -166,8 +166,10 @@ const PATHAO_KEYS_REFUSED = "Pathao did not accept this key. Create a new key in
  * pair, once: `renewed` must save the pair before anything else happens.
  */
 export class Pathao {
-  /** Parcels per request, requests per sync, and the pause between them. */
+  /** Parcels per request, parcels per sync, and the pause between requests. */
   static readonly LIMITS = { batch: 1000, most: 5000, pause: 1200 };
+  /** Its test server often answers only after 20 seconds, and giving up during a renewal would lose the refresh token. */
+  private static readonly TIMEOUT = 60_000;
   private base = process.env.PATHAO_V2_API_URL || "https://courier-api.pathao.com";
   private c: Credentials;
   private renewed: (c: Credentials) => Promise<void>;
@@ -191,7 +193,7 @@ export class Pathao {
 
   private async batchInfo(consignmentIds: string[]): Promise<Json> {
     try {
-      return await call("Pathao", `${this.base}/v2/orders/batch-info`, { method: "POST", headers: { authorization: `Bearer ${this.c.apiToken}` }, body: { consignment_ids: consignmentIds } });
+      return await call("Pathao", `${this.base}/v2/orders/batch-info`, { method: "POST", headers: { authorization: `Bearer ${this.c.apiToken}` }, body: { consignment_ids: consignmentIds }, timeout: Pathao.TIMEOUT });
     } catch (error) {
       if (!(error instanceof CourierApiError)) throw error;
       if (error.status === 403) throw new CourierApiError("This Pathao key is not allowed to view orders. Edit the key in the Pathao panel, tick View orders and try again.", "auth", 403);
@@ -205,7 +207,7 @@ export class Pathao {
   private async renew() {
     let body: Json;
     try {
-      body = await call("Pathao", `${this.base}/v2/refresh-token`, { method: "POST", headers: {}, body: { refresh_token: this.c.refreshToken } });
+      body = await call("Pathao", `${this.base}/v2/refresh-token`, { method: "POST", headers: {}, body: { refresh_token: this.c.refreshToken }, timeout: Pathao.TIMEOUT });
     } catch (error) {
       if (error instanceof CourierApiError && (error.kind === "auth" || error.kind === "missing")) throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth", error.status);
       throw error;
