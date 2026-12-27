@@ -27,9 +27,12 @@ const MINUTE = 60_000;
 export class AiUnavailable extends Error {
   /** Stop trying for this long. */
   pauseMs: number;
-  constructor(message: string, pauseMs: number) {
+  /** Claude did answer, but not in a usable way. Asking the same again would cost money for nothing. */
+  unusable: boolean;
+  constructor(message: string, pauseMs: number, unusable = false) {
     super(message);
     this.pauseMs = pauseMs;
+    this.unusable = unusable;
   }
 }
 
@@ -89,12 +92,12 @@ export class Claude {
     }
     this.usage.input += message.usage.input_tokens;
     this.usage.output += message.usage.output_tokens;
-    if (message.stop_reason !== "end_turn") throw new AiUnavailable("Claude's answer could not be used. Followy tries again later.", 10 * MINUTE);
+    if (message.stop_reason !== "end_turn") throw new AiUnavailable("One of Claude's answers could not be used. Followy kept its own text or columns there.", 0, true);
     const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     try {
       return schema.parse(JSON.parse(text));
     } catch {
-      throw new AiUnavailable("Claude's answer could not be used. Followy tries again later.", 10 * MINUTE);
+      throw new AiUnavailable("One of Claude's answers could not be used. Followy kept its own text or columns there.", 0, true);
     }
   }
 
@@ -111,7 +114,7 @@ export class Claude {
         filesRead: { increment: done.files ?? 0 },
         lastUsedAt: new Date(),
         lastError: done.error?.message ?? null,
-        pausedUntil: done.error ? new Date(Date.now() + done.error.pauseMs) : null,
+        pausedUntil: done.error?.pauseMs ? new Date(Date.now() + done.error.pauseMs) : null,
       },
     });
   }

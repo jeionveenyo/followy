@@ -69,7 +69,7 @@ export class VendorKey {
    * Keyed hash used to find a customer by exact phone or email without
    * decrypting every row. Same input + same vendor = same hash.
    */
-  hash(kind: "phone" | "email", value: string | null | undefined): string | null {
+  hash(kind: "phone" | "email" | "parcel", value: string | null | undefined): string | null {
     if (!value) return null;
     return createHmac("sha256", this.key).update(`${kind}:${value}`).digest("base64url");
   }
