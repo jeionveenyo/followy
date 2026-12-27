@@ -95,6 +95,7 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <Item label="District" value={c.district ?? "—"} />
               <div className="col-span-2"><dt className="text-xs text-muted">Address (as the customer wrote it)</dt><dd className="m-0 mt-0.5">{c.address ?? "—"}</dd></div>
               <Item label="First purchase" value={shortDate(c.firstPurchaseAt)} />
+              <Item label="Onboarded to Followy" value={shortDate(c.createdAt)} />
               <Item label="Last purchase" value={daysAgo(c.lastPurchaseAt, now)} />
               <Item label="Average gap between orders" value={c.avgGapDays !== null ? `${c.avgGapDays} days` : "—"} />
               <Item label="Last follow-up" value={c.lastFollowUpAt ? daysAgo(c.lastFollowUpAt, now) : "Never"} />

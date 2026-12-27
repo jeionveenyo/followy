@@ -152,6 +152,8 @@ export async function listCustomers(filters: CustomerFilters) {
         orderedAmount: c.orderedAmount,
         deliveredAmount: c.deliveredAmount,
         since: c.firstPurchaseAt ?? c.createdAt,
+        /** When the customer was first saved in Followy, by hand, file or sync. */
+        onboardedAt: c.createdAt,
         lastPurchaseAt: c.lastPurchaseAt,
         lastFollowUpAt: c.lastFollowUpAt,
         lastMood: c.lastMood,

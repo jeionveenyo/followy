@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Channel } from "@followy/db";
-import { Chip, buttonClass, cn, daysAgo, dueLabel, monthYear, num } from "@followy/ui";
+import { Chip, buttonClass, cn, daysAgo, dueLabel, num, shortDate, timeOnly } from "@followy/ui";
 import type { CustomerRow } from "@/lib/data/customers";
 import { AssignModal, type AgentOpt } from "./assign-modal";
 import { CHANNEL, DIVISIONS, MOOD, RATING, levelStyle } from "./labels";
@@ -149,7 +149,7 @@ export function CustomersView(p: Props) {
           </p>
         ) : (
           <div className="table-box max-h-[calc(100vh-48px)] rounded-[10px] border border-line">
-            <table className="data-table" style={{ minWidth: 1880 }}>
+            <table className="data-table" style={{ minWidth: 2020 }}>
               <thead>
                 <tr>
                   <th scope="col" style={{ width: "3%" }}>{p.canAssign && <input type="checkbox" aria-label="Select all" checked={allSel} onChange={() => setSel(Object.fromEntries(p.rows.map((r) => [r.id, !allSel])))} className="size-[18px] accent-teal" />}</th>
@@ -164,7 +164,8 @@ export function CustomersView(p: Props) {
                   <th scope="col" style={{ width: "7%" }}>Delivered / Returned / Cancelled</th>
                   <th scope="col" style={{ width: "6%" }}>Ordered amount</th>
                   <th scope="col" style={{ width: "6%" }}>Delivered amount</th>
-                  <th scope="col" style={{ width: "5%" }}>Customer since</th>
+                  <th scope="col" style={{ width: "6%" }}>Customer since</th>
+                  <th scope="col" style={{ width: "6%" }}>Onboarded to Followy</th>
                   <th scope="col" style={{ width: "6%" }}>Last purchase</th>
                   <th scope="col" style={{ width: "7%" }}>Last follow-up</th>
                   <th scope="col" style={{ width: "12%" }}>Next follow-up</th>
@@ -197,7 +198,8 @@ export function CustomersView(p: Props) {
                       <td className="tabular-nums"><span className="font-bold text-teal">{c.delivered}</span> / <span className="font-bold text-[#8A5F0D]">{c.returned}</span> / <span className="font-bold text-[#B4382A]">{c.cancelled}</span></td>
                       <td className="tabular-nums">৳{num(c.orderedAmount)}</td>
                       <td className="font-semibold tabular-nums">৳{num(c.deliveredAmount)}</td>
-                      <td className="text-body">{monthYear(new Date(c.since))}</td>
+                      <td className="whitespace-nowrap text-body">{shortDate(new Date(c.since))}</td>
+                      <td className="whitespace-nowrap text-body">{shortDate(new Date(c.onboardedAt))}<div className="text-xs text-muted">{timeOnly(new Date(c.onboardedAt))}</div></td>
                       <td>{daysAgo(c.lastPurchaseAt ? new Date(c.lastPurchaseAt) : null, now)}</td>
                       <td>
                         {c.lastFollowUpAt ? daysAgo(new Date(c.lastFollowUpAt), now) : "Never"}
