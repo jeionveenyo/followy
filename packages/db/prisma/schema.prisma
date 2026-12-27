@@ -96,6 +96,10 @@ model Vendor {
   adLead         AdLead?
   metaEvents     MetaEvent[]
   ownerNotes     OwnerNote[]
+
+  courierConnections CourierConnection[]
+  courierImports     CourierImport[]
+  courierInbox       CourierInbox[]
 }
 
 /// Business profile details the vendor edits in Settings. `website` holds the
@@ -208,11 +212,28 @@ model MailSettings {
 /// Single row (id = 1): connection to the Meta ad account's dataset, so Meta
 /// learns which website signups became good leads. Token encrypted with MASTER_KEY.
 model MetaSettings {
-  id             Int       @id @default(1)
+  id             Int      @id @default(1)
   /// Dataset (pixel) ID from Events Manager.
   datasetId      String
   accessTokenEnc String
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime @updatedAt
+}
+
+/// Single row (id = 1): the Claude API key Followy uses to read courier files
+/// and write customer histories. Key encrypted with MASTER_KEY.
+model AiSettings {
+  id               Int       @id @default(1)
+  apiKeyEnc        String
+  model            String    @default("claude-haiku-5-5")
+  /// Estimated spend since the key was first saved, from the API's token counts.
+  spentUsd         Float     @default(0)
+  historiesWritten Int       @default(0)
+  filesRead        Int       @default(0)
+  lastUsedAt       DateTime?
+  lastError        String?
+  /// After an error (no credit, bad key) nothing is sent to Claude until then.
+  pausedUntil      DateTime?
+  updatedAt        DateTime  @updatedAt
 }
 
 /// What Meta's cookies said about a website signup, used to match it to an ad click.
@@ -383,18 +404,22 @@ model Customer {
   assignedChannel Channel?
 
   // Cached totals, recalculated whenever an order changes (see services/orders).
-  totalOrders     Int       @default(0)
-  pendingOrders   Int       @default(0)
-  deliveredOrders Int       @default(0)
-  returnedOrders  Int       @default(0)
-  cancelledOrders Int       @default(0)
-  orderedAmount   Int       @default(0)
-  deliveredAmount Int       @default(0)
-  firstPurchaseAt DateTime?
-  lastPurchaseAt  DateTime?
-  lastFollowUpAt  DateTime?
-  lastMood        Mood?
-  nextFollowUpAt  DateTime?
+  totalOrders      Int           @default(0)
+  pendingOrders    Int           @default(0)
+  deliveredOrders  Int           @default(0)
+  returnedOrders   Int           @default(0)
+  cancelledOrders  Int           @default(0)
+  orderedAmount    Int           @default(0)
+  deliveredAmount  Int           @default(0)
+  firstPurchaseAt  DateTime?
+  lastPurchaseAt   DateTime?
+  lastFollowUpAt   DateTime?
+  lastMood         Mood?
+  nextFollowUpAt   DateTime?
+  /// Returned orders where the customer paid the delivery charge (part of returnedOrders).
+  paidReturnOrders Int           @default(0)
+  /// First history on the timeline: WAITING = calculated text is there, Claude's isn't yet.
+  historyState     HistoryState?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -411,6 +436,12 @@ model Customer {
   @@index([vendorId, nextFollowUpAt])
   @@index([vendorId, priorityLevelId])
   @@index([vendorId, assignedToId])
+  @@index([vendorId, historyState])
+}
+
+enum HistoryState {
+  WAITING
+  DONE
 }
 
 enum OrderStatus {
@@ -448,7 +479,21 @@ model Order {
   createdBy     User?       @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt     DateTime    @default(now())
 
+  /// Identity of a parcel that came from a courier file or API, so the same
+  /// parcel is never saved twice (see core/src/courier/parcels.ts).
+  importKey        String?
+  /// Steadfast has two IDs per parcel: the consignment ID and this one.
+  trackingCode     String?
+  /// The courier's own word for the status, e.g. "partial_delivered".
+  courierStatus    String?
+  /// What the courier really collected, when it differs from `amount`.
+  collectedAmount  Int?
+  /// Returned, but the customer paid the delivery charge.
+  paidReturn       Boolean   @default(false)
+  courierCheckedAt DateTime?
+
   @@unique([vendorId, number])
+  @@unique([vendorId, importKey])
   @@index([vendorId, customerId])
   @@index([vendorId, status])
 }
@@ -470,6 +515,8 @@ enum Outcome {
   NOT_INTERESTED
   COMPLAINT
   NOTE
+  /// The first history, written by Followy from the courier records.
+  HISTORY
 }
 
 /// What happened when an agent contacted a customer (the timeline).
@@ -544,6 +591,110 @@ model SpecialDate {
   remindDaysBefore Int      @default(1)
 
   @@index([vendorId, month, day])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2b. Courier data (files and API connections)
+// ─────────────────────────────────────────────────────────────
+// The owner console may add rows here for a brand and read the counts. It has
+// no rights on `credentialsEnc`, `webhookSecretEnc` or `fileEnc` (see the
+// courier_data migration): it can put data in, never take customer data out.
+
+enum CourierKind {
+  STEADFAST
+  PATHAO
+  REDX
+}
+
+/// A brand's API connection to one courier.
+model CourierConnection {
+  id               String      @id @default(cuid())
+  vendorId         String
+  vendor           Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  kind             CourierKind
+  /// JSON with the courier's API keys, encrypted with the vendor's data key.
+  credentialsEnc   String
+  /// Last characters of the key, so people can tell which one is saved.
+  keyHint          String
+  /// Random part of the webhook address the courier calls.
+  webhookSecretEnc String
+  /// Pathao's sign-in token, reused until it expires.
+  tokenEnc         String?
+  tokenExpiresAt   DateTime?
+  autoSync         Boolean     @default(true)
+  /// Set by the "Sync now" button; cleared when the sync starts.
+  syncRequestedAt  DateTime?
+  nextSyncAt       DateTime?
+  syncStartedAt    DateTime?
+  lastSyncAt       DateTime?
+  lastError        String?
+  /// Steadfast: past payouts were read for older parcels.
+  backfilledAt     DateTime?
+  addedByOwner     Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([vendorId, kind])
+  @@index([nextSyncAt])
+}
+
+enum CourierImportStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// One upload of a courier file, or one sync that changed something. Counts only.
+model CourierImport {
+  id              String              @id @default(cuid())
+  vendorId        String
+  vendor          Vendor              @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  /// The file name, or null for an API sync.
+  fileName        String?
+  /// The file itself (base64), encrypted with the vendor's data key. Deleted when done.
+  fileEnc         String?
+  courier         CourierKind?
+  /// For files without a status column: what every row in the file is.
+  assumeStatus    OrderStatus?
+  byOwner         Boolean             @default(false)
+  status          CourierImportStatus @default(QUEUED)
+  attempts        Int                 @default(0)
+  heartbeatAt     DateTime?
+  error           String?
+  readByAi        Boolean             @default(false)
+  rows            Int                 @default(0)
+  customersNew    Int                 @default(0)
+  customersSeen   Int                 @default(0)
+  parcelsNew      Int                 @default(0)
+  parcelsUpdated  Int                 @default(0)
+  delivered       Int                 @default(0)
+  returned        Int                 @default(0)
+  paidReturns     Int                 @default(0)
+  cancelled       Int                 @default(0)
+  pending         Int                 @default(0)
+  deliveredAmount Int                 @default(0)
+  /// [{ reason, count, rows: [first row numbers] }]. Never holds customer data.
+  skipped         Json                @default("[]")
+  createdAt       DateTime            @default(now())
+  finishedAt      DateTime?
+
+  @@index([vendorId, createdAt])
+  @@index([status])
+}
+
+/// Parcel IDs a courier's webhook told us about that Followy doesn't know yet.
+model CourierInbox {
+  id         String      @id @default(cuid())
+  vendorId   String
+  vendor     Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  kind       CourierKind
+  externalId String
+  reference  String?
+  checkedAt  DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@unique([vendorId, kind, externalId])
 }
 
 // ─────────────────────────────────────────────────────────────
