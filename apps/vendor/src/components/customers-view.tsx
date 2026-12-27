@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Channel } from "@followy/db";
-import { Chip, buttonClass, cn, daysAgo, dueLabel, num, shortDate, timeOnly } from "@followy/ui";
+import { Chip, buttonClass, cn, daysAgo, dueLabel, num, PageTable, shortDate, timeOnly } from "@followy/ui";
 import type { CustomerRow } from "@/lib/data/customers";
 import { AssignModal, type AgentOpt } from "./assign-modal";
 import { CHANNEL, DIVISIONS, MOOD, RATING, levelStyle } from "./labels";
@@ -148,76 +148,76 @@ export function CustomersView(p: Props) {
             {p.filters.today ? "No one to contact today. Nice work." : "No customers match these filters."}
           </p>
         ) : (
-          <div className="table-box max-h-[calc(100vh-48px)] rounded-[10px] border border-line">
-            <table className="data-table" style={{ minWidth: 2020 }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ width: "3%" }}>{p.canAssign && <input type="checkbox" aria-label="Select all" checked={allSel} onChange={() => setSel(Object.fromEntries(p.rows.map((r) => [r.id, !allSel])))} className="size-[18px] accent-teal" />}</th>
-                  <th scope="col" style={{ width: "5%" }}>ID</th>
-                  <th scope="col" style={{ width: "10%" }}>Customer</th>
-                  <th scope="col" style={{ width: "8%" }}>Division / District</th>
-                  <th scope="col" style={{ width: "6%" }}>Priority Level</th>
-                  <th scope="col" style={{ width: "7%" }}>Delivery rating</th>
-                  <th scope="col" style={{ width: "9%" }}>Courier record (delivered / sent)</th>
-                  <th scope="col" style={{ width: "4%" }}>Total orders</th>
-                  <th scope="col" style={{ width: "6%" }}>Pending decision</th>
-                  <th scope="col" style={{ width: "7%" }}>Delivered / Returned / Cancelled</th>
-                  <th scope="col" style={{ width: "6%" }}>Ordered amount</th>
-                  <th scope="col" style={{ width: "6%" }}>Delivered amount</th>
-                  <th scope="col" style={{ width: "6%" }}>Customer since</th>
-                  <th scope="col" style={{ width: "6%" }}>Onboarded to Followy</th>
-                  <th scope="col" style={{ width: "6%" }}>Last purchase</th>
-                  <th scope="col" style={{ width: "7%" }}>Last follow-up</th>
-                  <th scope="col" style={{ width: "12%" }}>Next follow-up</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.rows.map((c) => {
-                  const rt = RATING[c.rating]!;
-                  const decided = c.delivered + c.returned;
-                  const fu = followUpCell(c, now);
-                  return (
-                    <tr key={c.id}>
-                      <td>{p.canAssign && <input type="checkbox" aria-label={`Select ${c.name}`} checked={!!sel[c.id]} onChange={() => setSel({ ...sel, [c.id]: !sel[c.id] })} className="size-[18px] accent-teal" />}</td>
-                      <td className="text-body tabular-nums">{c.label}</td>
-                      <th scope="row"><Link href={`/customers/${c.id}`} className="text-ink">{c.name}</Link><div className="text-xs font-normal text-muted">{c.contact}</div></th>
-                      <td>{c.division ?? "—"}<div className="text-xs text-muted">{c.district}</div></td>
-                      <td><Chip style={levelStyle(c.level)}>{c.level?.name ?? "—"}</Chip></td>
-                      <td>
-                        <Chip style={rt.style} className="font-bold">{rt.label}</Chip>
-                        <div className="mt-px text-[11px] text-muted">{c.rating === "NEW" ? (decided ? `${c.delivered}/${decided} delivered` : "No deliveries yet") : `${Math.round((c.delivered / decided) * 100)}% delivered`}</div>
-                      </td>
-                      <td className="text-xs leading-[1.3] tabular-nums">
-                        {c.couriers.length === 0 ? <span className="text-body">No deliveries yet</span> : c.couriers.map((k) => {
-                          const r = k.delivered / k.sent;
-                          return <div key={k.name} className="flex justify-between gap-2"><span className="text-body">{k.name}</span><strong style={{ color: r >= 0.8 ? "#0A5F52" : r >= 0.5 ? "#7A5410" : "#B4382A" }}>{k.delivered}/{k.sent}</strong></div>;
-                        })}
-                      </td>
-                      <td className="font-semibold tabular-nums">{num(c.total)}</td>
-                      <td><Chip className="font-bold tabular-nums" style={c.pending ? { bg: "#FCEBC2", fg: "#7A5410" } : { bg: "transparent", fg: "#94A3B8" }}>{num(c.pending)}</Chip></td>
-                      <td className="tabular-nums"><span className="font-bold text-teal">{c.delivered}</span> / <span className="font-bold text-[#8A5F0D]">{c.returned}</span> / <span className="font-bold text-[#B4382A]">{c.cancelled}</span></td>
-                      <td className="tabular-nums">৳{num(c.orderedAmount)}</td>
-                      <td className="font-semibold tabular-nums">৳{num(c.deliveredAmount)}</td>
-                      <td className="whitespace-nowrap text-body">{shortDate(new Date(c.since))}</td>
-                      <td className="whitespace-nowrap text-body">{shortDate(new Date(c.onboardedAt))}<div className="text-xs text-muted">{timeOnly(new Date(c.onboardedAt))}</div></td>
-                      <td>{daysAgo(c.lastPurchaseAt ? new Date(c.lastPurchaseAt) : null, now)}</td>
-                      <td>
-                        {c.lastFollowUpAt ? daysAgo(new Date(c.lastFollowUpAt), now) : "Never"}
-                        {c.lastMood && <div className="text-xs" style={{ color: MOOD[c.lastMood].color }}>Mood: {MOOD[c.lastMood].label}</div>}
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-lg px-2 py-[3px] text-xs font-semibold whitespace-nowrap" style={{ background: fu.style.bg, color: fu.style.fg }}>{fu.label}</span>
-                          <button type="button" onClick={() => setUpdating(c)} className="cursor-pointer rounded-lg border border-ink bg-white px-2.5 py-[3px] text-xs font-bold text-ink">Update</button>
-                        </div>
-                        <div className="mt-px text-[11px] text-muted">{fu.note}{c.assignedTo && p.isAdmin ? ` · ${c.assignedTo}` : ""}</div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <PageTable
+            minWidth={2020}
+            head={(
+              <tr>
+                <th scope="col" style={{ width: "3%" }}>{p.canAssign && <input type="checkbox" aria-label="Select all" checked={allSel} onChange={() => setSel(Object.fromEntries(p.rows.map((r) => [r.id, !allSel])))} className="size-[18px] accent-teal" />}</th>
+                <th scope="col" style={{ width: "5%" }}>ID</th>
+                <th scope="col" style={{ width: "10%" }}>Customer</th>
+                <th scope="col" style={{ width: "8%" }}>Division / District</th>
+                <th scope="col" style={{ width: "6%" }}>Priority Level</th>
+                <th scope="col" style={{ width: "7%" }}>Delivery rating</th>
+                <th scope="col" style={{ width: "9%" }}>Courier record (delivered / sent)</th>
+                <th scope="col" style={{ width: "4%" }}>Total orders</th>
+                <th scope="col" style={{ width: "6%" }}>Pending decision</th>
+                <th scope="col" style={{ width: "7%" }}>Delivered / Returned / Cancelled</th>
+                <th scope="col" style={{ width: "6%" }}>Ordered amount</th>
+                <th scope="col" style={{ width: "6%" }}>Delivered amount</th>
+                <th scope="col" style={{ width: "6%" }}>Customer since</th>
+                <th scope="col" style={{ width: "6%" }}>Onboarded to Followy</th>
+                <th scope="col" style={{ width: "6%" }}>Last purchase</th>
+                <th scope="col" style={{ width: "7%" }}>Last follow-up</th>
+                <th scope="col" style={{ width: "12%" }}>Next follow-up</th>
+              </tr>
+            )}
+          >
+            <tbody>
+              {p.rows.map((c) => {
+                const rt = RATING[c.rating]!;
+                const decided = c.delivered + c.returned;
+                const fu = followUpCell(c, now);
+                return (
+                  <tr key={c.id}>
+                    <td>{p.canAssign && <input type="checkbox" aria-label={`Select ${c.name}`} checked={!!sel[c.id]} onChange={() => setSel({ ...sel, [c.id]: !sel[c.id] })} className="size-[18px] accent-teal" />}</td>
+                    <td className="text-body tabular-nums">{c.label}</td>
+                    <th scope="row"><Link href={`/customers/${c.id}`} className="text-ink">{c.name}</Link><div className="text-xs font-normal text-muted">{c.contact}</div></th>
+                    <td>{c.division ?? "—"}<div className="text-xs text-muted">{c.district}</div></td>
+                    <td><Chip style={levelStyle(c.level)}>{c.level?.name ?? "—"}</Chip></td>
+                    <td>
+                      <Chip style={rt.style} className="font-bold">{rt.label}</Chip>
+                      <div className="mt-px text-[11px] text-muted">{c.rating === "NEW" ? (decided ? `${c.delivered}/${decided} delivered` : "No deliveries yet") : `${Math.round((c.delivered / decided) * 100)}% delivered`}</div>
+                    </td>
+                    <td className="text-xs leading-[1.3] tabular-nums">
+                      {c.couriers.length === 0 ? <span className="text-body">No deliveries yet</span> : c.couriers.map((k) => {
+                        const r = k.delivered / k.sent;
+                        return <div key={k.name} className="flex justify-between gap-2"><span className="text-body">{k.name}</span><strong style={{ color: r >= 0.8 ? "#0A5F52" : r >= 0.5 ? "#7A5410" : "#B4382A" }}>{k.delivered}/{k.sent}</strong></div>;
+                      })}
+                    </td>
+                    <td className="font-semibold tabular-nums">{num(c.total)}</td>
+                    <td><Chip className="font-bold tabular-nums" style={c.pending ? { bg: "#FCEBC2", fg: "#7A5410" } : { bg: "transparent", fg: "#94A3B8" }}>{num(c.pending)}</Chip></td>
+                    <td className="tabular-nums"><span className="font-bold text-teal">{c.delivered}</span> / <span className="font-bold text-[#8A5F0D]">{c.returned}</span> / <span className="font-bold text-[#B4382A]">{c.cancelled}</span></td>
+                    <td className="tabular-nums">৳{num(c.orderedAmount)}</td>
+                    <td className="font-semibold tabular-nums">৳{num(c.deliveredAmount)}</td>
+                    <td className="whitespace-nowrap text-body">{shortDate(new Date(c.since))}</td>
+                    <td className="whitespace-nowrap text-body">{shortDate(new Date(c.onboardedAt))}<div className="text-xs text-muted">{timeOnly(new Date(c.onboardedAt))}</div></td>
+                    <td>{daysAgo(c.lastPurchaseAt ? new Date(c.lastPurchaseAt) : null, now)}</td>
+                    <td>
+                      {c.lastFollowUpAt ? daysAgo(new Date(c.lastFollowUpAt), now) : "Never"}
+                      {c.lastMood && <div className="text-xs" style={{ color: MOOD[c.lastMood].color }}>Mood: {MOOD[c.lastMood].label}</div>}
+                    </td>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-lg px-2 py-[3px] text-xs font-semibold whitespace-nowrap" style={{ background: fu.style.bg, color: fu.style.fg }}>{fu.label}</span>
+                        <button type="button" onClick={() => setUpdating(c)} className="cursor-pointer rounded-lg border border-ink bg-white px-2.5 py-[3px] text-xs font-bold text-ink">Update</button>
+                      </div>
+                      <div className="mt-px text-[11px] text-muted">{fu.note}{c.assignedTo && p.isAdmin ? ` · ${c.assignedTo}` : ""}</div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </PageTable>
         )}
 
         {p.pages > 1 && (

@@ -2,6 +2,7 @@ export * from "./rules.ts";
 export * from "./ai.ts";
 export * from "./customers.ts";
 export * from "./orders.ts";
+export * from "./cohorts.ts";
 export * from "./tasks.ts";
 export * from "./followups.ts";
 export * from "./assign.ts";

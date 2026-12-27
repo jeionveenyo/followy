@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { customerCohorts } from "@followy/core";
 import { BarList, Card, CardTitle, ColumnChart, PageHeader, StatGrid, StatTile, TableBox, buttonClass, monthYear, num, taka } from "@followy/ui";
+import { CohortCard, FrequencyCard } from "@/components/cohort-card";
 import { MOOD, OUTCOME } from "@/components/labels";
 import { adminContext } from "@/lib/require-admin";
 
@@ -11,14 +13,15 @@ const RANGES = [
   { key: "90", label: "90 days" },
 ];
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
-  const { d = "30" } = await searchParams;
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ d?: string; c?: string }> }) {
+  const { d = "30", c } = await searchParams;
   const days = [7, 30, 90].includes(Number(d)) ? Number(d) : 30;
+  const cohortMonths = c === "24" ? 24 : 12;
   const { db } = await adminContext();
   const since = new Date(Date.now() - days * 86_400_000);
   const sixMonths = new Date(Date.now() - 183 * 86_400_000);
 
-  const [orders, followUps, agents, newCustomers, totalCustomers, monthly, levels] = await Promise.all([
+  const [orders, followUps, agents, newCustomers, totalCustomers, monthly, levels, purchases] = await Promise.all([
     db.order.groupBy({ by: ["status"], where: { orderedAt: { gte: since } }, _count: true, _sum: { amount: true } }),
     db.followUp.findMany({ where: { createdAt: { gte: since }, outcome: { not: "HISTORY" } }, select: { agentId: true, outcome: true, mood: true } }),
     db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true } }),
@@ -26,7 +29,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     db.customer.count(),
     db.order.findMany({ where: { orderedAt: { gte: sixMonths } }, select: { orderedAt: true, amount: true, status: true } }),
     db.customer.groupBy({ by: ["priorityLevelId"], _count: true }),
+    db.order.findMany({ where: { status: "DELIVERED" }, select: { customerId: true, orderedAt: true } }),
   ]);
+  const cohorts = customerCohorts(purchases, { cohorts: cohortMonths });
   const levelNames = new Map((await db.priorityLevel.findMany()).map((l) => [l.id, l.name]));
   const by = (s: string) => orders.find((o) => o.status === s);
   const totalOrders = orders.reduce((s, o) => s + o._count, 0);
@@ -60,7 +65,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={
           <div className="flex flex-wrap gap-2">
             {RANGES.map((r) => (
-              <Link key={r.key} href={`/reports?d=${r.key}`} className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold no-underline ${String(days) === r.key ? "border-ink bg-ink text-sand" : "border-line bg-white text-ink"}`}>{r.label}</Link>
+              <Link key={r.key} href={`/reports?d=${r.key}${cohortMonths === 24 ? "&c=24" : ""}`} className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold no-underline ${String(days) === r.key ? "border-ink bg-ink text-sand" : "border-line bg-white text-ink"}`}>{r.label}</Link>
             ))}
             <a href="/export/customers" className={buttonClass("secondary", "sm")}>Export customers</a>
           </div>
@@ -73,6 +78,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <StatTile label="Follow-ups logged" value={num(followUps.length)} />
         <StatTile label="New customers" value={num(newCustomers)} hint={`${num(totalCustomers)} in total`} />
       </StatGrid>
+      <FrequencyCard report={cohorts} totalCustomers={totalCustomers} />
+      <CohortCard report={cohorts} show={cohortMonths} hrefFor={(n) => `/reports?d=${days}${n === 24 ? "&c=24" : ""}`} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3"><CardTitle>Delivered sales by month</CardTitle><ColumnChart rows={months} /></Card>
         <Card className="flex flex-col gap-3"><CardTitle>Call outcomes</CardTitle><BarList rows={outcomes} labelWidth={130} /></Card>
