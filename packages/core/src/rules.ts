@@ -76,17 +76,47 @@ export function suggestChannel(c: {
   return "CALL";
 }
 
+/** Delivered orders a customer needs for each of these Priority Levels. Fewer is Regular. */
+export const LEVEL_FROM_ORDERS = { special: 3, priority: 5 } as const;
+
+/** The levels that follow the number of delivered orders, lowest first. Alert, Fake and a brand's own levels are only set by people. */
+export const AUTO_LEVELS = ["Regular", "Special", "Priority"] as const;
+export type AutoLevel = (typeof AUTO_LEVELS)[number];
+
+export function earnedLevel(delivered: number): AutoLevel {
+  return delivered >= LEVEL_FROM_ORDERS.priority ? "Priority" : delivered >= LEVEL_FROM_ORDERS.special ? "Special" : "Regular";
+}
+
+/**
+ * The level after a recount, or null to leave it as it is. A customer moves up
+ * once they have earned it. They only move down from a level they had earned
+ * and no longer do (an order changed to returned), so a level that somebody
+ * gave them by hand stays. `recalcCustomers` in orders.ts does the same in SQL.
+ */
+export function levelAfterRecount(current: string | null, deliveredBefore: number, deliveredNow: number): AutoLevel | null {
+  const rank = AUTO_LEVELS.indexOf((current ?? "Regular") as AutoLevel);
+  const earned = earnedLevel(deliveredNow);
+  const goal = AUTO_LEVELS.indexOf(earned);
+  if (rank < 0 || goal === rank) return null;
+  return goal > rank || current === earnedLevel(deliveredBefore) ? earned : null;
+}
+
+/** The timeline entry for a level that changed by itself. */
+export function levelChangeText(c: { from: string; to: string; orders: number }): string {
+  const needed = c.to === "Priority" ? LEVEL_FROM_ORDERS.priority : c.to === "Special" ? LEVEL_FROM_ORDERS.special : null;
+  return `Detected: ${c.orders} delivered ${c.orders === 1 ? "order" : "orders"}. Based on this purchase behaviour, the customer was automatically changed from ${c.from} customer to ${c.to} customer.${needed ? ` (${needed} or more purchases = ${c.to})` : ""}`;
+}
+
 /**
  * Suggest a better Priority Level from the order history (shown as a hint in
  * the Update popup; the agent decides).
  */
-export function suggestPriority(s: { delivered: number; returned: number; cancelled: number; deliveredAmount: number }): string | null {
+export function suggestPriority(s: { delivered: number; returned: number; cancelled: number }): string | null {
   const closed = s.delivered + s.returned + s.cancelled;
   if (s.delivered === 0 && s.returned + s.cancelled >= 3) return "Fake";
   if (s.returned >= 2 && closed > 0 && (s.returned + s.cancelled) / closed >= 0.3) return "Alert";
-  if (s.delivered >= 8 && s.deliveredAmount >= 30000) return "Priority";
-  if (s.delivered >= 5) return "Special";
-  return null;
+  const earned = earnedLevel(s.delivered);
+  return earned === "Regular" ? null : earned;
 }
 
 export type DeliveryRating = "AWESOME" | "AVERAGE" | "ALERT" | "NEW";

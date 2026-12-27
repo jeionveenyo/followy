@@ -10,7 +10,7 @@ import { after, before, test } from "node:test";
 import { PDFDocument } from "pdf-lib";
 import { adminDb, createVendorDb, createWrappedDataKey, encryptPlatformSecret, ownerOnlyDb, VendorKey, type VendorDb } from "@followy/db";
 import { addOrMergeCustomer } from "../customers.ts";
-import { addOrder, recalcCustomer } from "../orders.ts";
+import { addOrder, decideOrder, recalcCustomer } from "../orders.ts";
 import { connectCourier, courierOverview, queueCourierFile, receiveCourierWebhook, requestSync } from "./connect.ts";
 import type { BrandContext } from "./parcels.ts";
 import { runCourierWork } from "./work.ts";
@@ -271,6 +271,34 @@ test("Steadfast: active parcels, finished ones and past payouts", { skip }, asyn
   await requestSync(brand, "STEADFAST");
   await work();
   assert.equal(await db.courierImport.count(), syncs);
+});
+
+test("Priority Level follows delivered orders, in bulk and one by one", { skip }, async () => {
+  const names = ["Regular", "Special", "Priority", "Alert"];
+  await db.priorityLevel.createMany({ data: names.map((name, i) => ({ vendorId, name, sortOrder: i, isDefault: i === 0 })) });
+  const rows = (phone: string, n: number, status = "delivered", from = 0) => Array.from({ length: n }, (_, i) => `L${phone.slice(-2)}${i + from},,Level,${phone},Dhaka,100,${status},2026-01-${10 + i + from} 10:00`);
+  const level = async (phone: string) => (await db.customer.findFirstOrThrow({ where: { phoneHash: key.hash("phone", phone) }, include: { priorityLevel: true } })).priorityLevel?.name;
+  const [two, three, five, alert] = ["01511000002", "01511000003", "01511000005", "01511000007"] as const;
+  await upload("levels.csv", csv(HEAD, ...rows(two, 2), ...rows(three, 3), ...rows(five, 5), ...rows(alert, 1)), { courier: "STEADFAST" });
+  assert.deepEqual([await level(two), await level(three), await level(five)], ["Regular", "Special", "Priority"]);
+  await db.customer.updateMany({ where: { phoneHash: key.hash("phone", alert) }, data: { priorityLevelId: (await db.priorityLevel.findFirstOrThrow({ where: { name: "Alert" } })).id } });
+  await upload("levels2.csv", csv(HEAD, ...rows(two, 1, "delivered", 2), ...rows(alert, 5, "delivered", 1)), { courier: "STEADFAST" });
+  assert.deepEqual([await level(two), await level(alert)], ["Special", "Alert"]);
+
+  const c = await byPhone(three);
+  for (const expected of ["Special", "Priority"]) {
+    const o = await addOrder(db, key, vendorId, { customerId: c.id, amount: 100 });
+    assert.notEqual(await level(three), expected === "Priority" ? "Priority" : "Regular");
+    await decideOrder(db, vendorId, o.id, "DELIVERED");
+    assert.equal(await level(three), expected);
+  }
+  await decideOrder(db, vendorId, (await byPhone(three)).orders.at(-1)!.id, "RETURNED");
+  assert.equal(await level(three), "Special");
+
+  // Each change is on the timeline, once; the bulk and the single recount write the same.
+  const entries = async (phone: string) => (await byPhone(phone)).followUps.filter((f) => f.outcome === "LEVEL").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((f) => [f.levelFrom, f.levelTo, f.levelOrders]);
+  assert.deepEqual(await entries(three), [["Regular", "Special", 3], ["Special", "Priority", 5], ["Priority", "Special", 4]]);
+  assert.deepEqual([await entries(two), await entries(five), await entries(alert)], [[["Regular", "Special", 3]], [["Regular", "Priority", 5]], []]);
 });
 
 test("Pathao: known parcels by status, webhook for new ones", { skip }, async () => {

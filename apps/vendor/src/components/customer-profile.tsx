@@ -153,17 +153,17 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <ol className="m-0 flex list-none flex-col p-0">
                 {c.followUps.map((f) => {
                   const mood = f.mood ? MOOD[f.mood] : null;
-                  const icon = f.summary ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : "@";
+                  const icon = f.summary || f.outcome === "LEVEL" ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : "@";
                   return (
                     <li key={f.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
-                        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full text-xs font-bold" style={f.summary ? { background: "#D7EFEA", color: "#0A5F52" } : { background: "#F1ECE3", color: "#334155" }}>{icon}</span>
+                        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full text-xs font-bold" style={icon === "AI" ? { background: "#D7EFEA", color: "#0A5F52" } : { background: "#F1ECE3", color: "#334155" }}>{icon}</span>
                         <span aria-hidden="true" className="min-h-4 w-0.5 flex-1 bg-line" />
                       </div>
                       <div className="min-w-0 flex-1 pb-[18px]">
                         <div className="flex flex-wrap items-center gap-2">
                           <strong>{f.agent}</strong>
-                          <span className="text-xs text-muted">{dateTime(f.createdAt)} · {f.outcome === "NOTE" ? "Note" : f.outcome === "HISTORY" ? "First history from courier records" : `${CHANNEL[f.channel].label} · ${OUTCOME[f.outcome]}`}</span>
+                          <span className="text-xs text-muted">{dateTime(f.createdAt)} · {f.outcome === "NOTE" ? "Note" : f.outcome === "HISTORY" ? "First history from courier records" : f.outcome === "LEVEL" ? "Automatic message" : `${CHANNEL[f.channel].label} · ${OUTCOME[f.outcome]}`}</span>
                           {mood && <Chip style={mood.chip}>{mood.label}</Chip>}
                         </div>
                         {f.summary && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]">{f.outcome !== "HISTORY" && <strong>Voice summary: </strong>}{f.summary}</p>}

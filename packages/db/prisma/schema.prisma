@@ -517,6 +517,8 @@ enum Outcome {
   NOTE
   /// The first history, written by Followy from the courier records.
   HISTORY
+  /// The Priority Level changed by itself, written by Followy.
+  LEVEL
 }
 
 /// What happened when an agent contacted a customer (the timeline).
@@ -536,6 +538,10 @@ model FollowUp {
   transcriptEnc String?
   summaryEnc    String?
   suggestionEnc String?
+  /// For LEVEL: the names of the levels, and the delivered orders that decided it.
+  levelFrom     String?
+  levelTo       String?
+  levelOrders   Int?
   createdAt     DateTime @default(now())
 
   @@index([vendorId, customerId, createdAt])

@@ -1,11 +1,11 @@
 /**
- * Orders and the customer's cached totals.
+ * Orders and the customer's cached totals, with the Priority Level that follows from them.
  * A new order starts PENDING; an agent later marks it delivered, returned or
  * cancelled. Pass `schedule: false` when the caller decides the next
  * follow-up itself (the Update popup does).
  */
 import { Prisma, vendorExecute, type OrderStatus, type VendorDb, type VendorKey } from "@followy/db";
-import { AUTO_FOLLOW_UP, followUpForDecision } from "./rules.ts";
+import { AUTO_FOLLOW_UP, AUTO_LEVELS, followUpForDecision, LEVEL_FROM_ORDERS, levelAfterRecount } from "./rules.ts";
 import { scheduleTask } from "./tasks.ts";
 
 export type NewOrderInput = {
@@ -116,15 +116,34 @@ export async function recalcCustomers(vendorId: string, customerIds: string[]) {
           coalesce(sum(coalesce("collectedAmount", amount)) FILTER (WHERE status = 'DELIVERED'), 0)::int AS received,
           min("orderedAt") AS first, max("orderedAt") AS last
         FROM "Order" WHERE "vendorId" = ${vendorId} AND "customerId" = ANY(${ids}) GROUP BY "customerId"
+      ), lv AS MATERIALIZED (
+        SELECT array[max(id) FILTER (WHERE name = 'Regular'), max(id) FILTER (WHERE name = 'Special'), max(id) FILTER (WHERE name = 'Priority')] AS ids
+        FROM "PriorityLevel" WHERE "vendorId" = ${vendorId}
+      ), c AS MATERIALIZED (
+        SELECT id, "priorityLevelId", "deliveredOrders" FROM "Customer" WHERE id = ANY(${ids})
+      ), n AS MATERIALIZED (
+        -- levelAfterRecount in rules.ts: the level now (null = set by people), earned before, earned now.
+        SELECT c.id, t.delivered, lv.ids, CASE WHEN c."priorityLevelId" IS NULL THEN 1 ELSE array_position(lv.ids, c."priorityLevelId") END AS rank,
+          ${levelRank(Prisma.sql`c."deliveredOrders"`)} AS before, ${levelRank(Prisma.sql`t.delivered`)} AS goal
+        FROM c JOIN t ON t."customerId" = c.id CROSS JOIN lv
+      ), moved AS MATERIALIZED (
+        SELECT * FROM n WHERE (goal > rank OR (goal < rank AND rank = before)) AND ids[goal] IS NOT NULL
+      ), entries AS (
+        INSERT INTO "FollowUp" (id, "vendorId", "customerId", outcome, "levelFrom", "levelTo", "levelOrders", "createdAt")
+        SELECT gen_random_uuid()::text, ${vendorId}, id, 'LEVEL', (${AUTO_LEVELS}::text[])[rank], (${AUTO_LEVELS}::text[])[goal], delivered, (now() AT TIME ZONE 'utc') FROM moved
       )
       UPDATE "Customer" c SET
         "totalOrders" = t.total, "pendingOrders" = t.pending, "deliveredOrders" = t.delivered,
         "returnedOrders" = t.returned, "cancelledOrders" = t.cancelled, "paidReturnOrders" = t.paid,
         "orderedAmount" = t.ordered, "deliveredAmount" = t.received,
-        "firstPurchaseAt" = t.first, "lastPurchaseAt" = t.last, "updatedAt" = (now() AT TIME ZONE 'utc')
-      FROM t WHERE c.id = t."customerId"`);
+        "firstPurchaseAt" = t.first, "lastPurchaseAt" = t.last, "updatedAt" = (now() AT TIME ZONE 'utc'),
+        "priorityLevelId" = coalesce(moved.ids[moved.goal], c."priorityLevelId")
+      FROM t LEFT JOIN moved ON moved.id = t."customerId" WHERE c.id = t."customerId" AND c.id = ANY(${ids})`);
   }
 }
+
+/** 1 = Regular, 2 = Special, 3 = Priority. */
+const levelRank = (delivered: Prisma.Sql) => Prisma.sql`CASE WHEN ${delivered} >= ${LEVEL_FROM_ORDERS.priority}::int THEN 3 WHEN ${delivered} >= ${LEVEL_FROM_ORDERS.special}::int THEN 2 ELSE 1 END`;
 
 /** Recount a customer's orders and amounts from scratch. */
 export async function recalcCustomer(db: VendorDb, customerId: string) {
@@ -134,10 +153,17 @@ export async function recalcCustomer(db: VendorDb, customerId: string) {
   });
   const count = (s: OrderStatus) => orders.filter((o) => o.status === s).length;
   const dates = orders.map((o) => o.orderedAt.getTime());
+  const before = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { vendorId: true, deliveredOrders: true, priorityLevel: { select: { name: true } } } });
+  const goal = levelAfterRecount(before.priorityLevel?.name ?? null, before.deliveredOrders, count("DELIVERED"));
+  const level = goal && (await db.priorityLevel.findFirst({ where: { name: goal }, select: { id: true } }));
+  if (goal && level) {
+    await db.followUp.create({ data: { vendorId: before.vendorId, customerId, outcome: "LEVEL", levelFrom: before.priorityLevel?.name ?? "Regular", levelTo: goal, levelOrders: count("DELIVERED") } });
+  }
 
   await db.customer.update({
     where: { id: customerId },
     data: {
+      ...(level ? { priorityLevelId: level.id } : {}),
       totalOrders: orders.length,
       pendingOrders: count("PENDING"),
       deliveredOrders: count("DELIVERED"),
