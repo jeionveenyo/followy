@@ -150,6 +150,13 @@ export function CustomersView(p: Props) {
         ) : (
           <PageTable
             minWidth={2020}
+            footer={p.pages > 1 && (
+              <nav aria-label="Pages" className="flex items-center gap-3">
+                {p.page > 1 && <Link href={`?${withPage(params, p.page - 1)}`} className="font-semibold">← Previous</Link>}
+                <span className="text-muted">Page {p.page} of {p.pages}</span>
+                {p.page < p.pages && <Link href={`?${withPage(params, p.page + 1)}`} className="font-semibold">Next →</Link>}
+              </nav>
+            )}
             head={(
               <tr>
                 <th scope="col" style={{ width: "3%" }}>{p.canAssign && <input type="checkbox" aria-label="Select all" checked={allSel} onChange={() => setSel(Object.fromEntries(p.rows.map((r) => [r.id, !allSel])))} className="size-[18px] accent-teal" />}</th>
@@ -218,14 +225,6 @@ export function CustomersView(p: Props) {
               })}
             </tbody>
           </PageTable>
-        )}
-
-        {p.pages > 1 && (
-          <nav aria-label="Pages" className="flex items-center gap-3">
-            {p.page > 1 && <Link href={`?${withPage(params, p.page - 1)}`} className="font-semibold">← Previous</Link>}
-            <span className="text-muted">Page {p.page} of {p.pages}</span>
-            {p.page < p.pages && <Link href={`?${withPage(params, p.page + 1)}`} className="font-semibold">Next →</Link>}
-          </nav>
         )}
       </section>
 

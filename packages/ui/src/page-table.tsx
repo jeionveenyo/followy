@@ -2,7 +2,8 @@
 /**
  * A long, wide table that scrolls with the page instead of in its own box:
  * everything above it scrolls away, the header row then stays at the top of
- * the window, and the left-right scrollbar is always at the bottom of it.
+ * the window, and the left-right scrollbar and the footer (page links) are
+ * always at the bottom of it.
  *
  * A box that scrolls sideways can't have a header that sticks to the window,
  * so the header row is drawn twice: once in the table (for column widths and
@@ -12,7 +13,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 type Size = { widths: number[]; table: number; head: number; box: number };
 
-export function PageTable({ head, children, minWidth }: { /** The header `<tr>`. */ head: ReactNode; /** The `<tbody>`. */ children: ReactNode; minWidth: number }) {
+export function PageTable({ head, children, footer, minWidth }: { /** The header `<tr>`. */ head: ReactNode; /** The `<tbody>`. */ children: ReactNode; /** Page links, under the scrollbar. */ footer?: ReactNode; minWidth: number }) {
   const strip = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -59,8 +60,11 @@ export function PageTable({ head, children, minWidth }: { /** The header `<tr>`.
       <div ref={body} className="page-table-body" onScroll={(e) => follow(e.currentTarget)}>
         <table className="data-table" style={{ minWidth }}><thead>{head}</thead>{children}</table>
       </div>
-      <div ref={bar} aria-hidden="true" className="table-box page-table-bar" onScroll={(e) => follow(e.currentTarget)} hidden={!size || size.table <= size.box + 1}>
-        <div style={{ width: size?.table, height: 1 }} />
+      <div className="page-table-foot">
+        <div ref={bar} aria-hidden="true" className="table-box page-table-bar" onScroll={(e) => follow(e.currentTarget)} hidden={!size || size.table <= size.box + 1}>
+          <div style={{ width: size?.table, height: 1 }} />
+        </div>
+        {footer && <div className="border-t border-line px-3.5 py-2.5">{footer}</div>}
       </div>
     </div>
   );
