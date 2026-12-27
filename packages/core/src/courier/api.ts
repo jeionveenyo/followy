@@ -3,8 +3,8 @@
  *
  *   Steadfast  lists every parcel that is still moving, with the customer's
  *              name and phone; past payouts list older parcels.
- *   Pathao     only answers for a parcel ID Followy already has, and never
- *              gives the customer's phone.
+ *   Pathao     only answers for parcel IDs Followy already has, and never
+ *              gives the customer's phone (API V2 of December 2026 included).
  *   RedX       only answers for a tracking ID, but with the customer's phone.
  *
  * So a full past history always comes from the courier panel's export file.
@@ -20,10 +20,8 @@ export const CREDENTIALS: Record<CourierKind, CredentialField[]> = {
     { name: "secretKey", label: "Secret Key", secret: true },
   ],
   PATHAO: [
-    { name: "clientId", label: "Client ID", secret: false },
-    { name: "clientSecret", label: "Client Secret", secret: true },
-    { name: "username", label: "Merchant login email", secret: false },
-    { name: "password", label: "Merchant login password", secret: true },
+    { name: "apiToken", label: "API token", secret: true },
+    { name: "refreshToken", label: "Refresh token", secret: true, optional: true, hint: "Needed when the key expires: Followy then renews it by itself." },
     { name: "webhookSecret", label: "Webhook integration secret", secret: true, optional: true, hint: "Only for the webhook. Pathao shows it on its webhook page." },
   ],
   REDX: [{ name: "token", label: "API access token", secret: true }],
@@ -40,17 +38,20 @@ export function readCredentials(kind: CourierKind, form: (name: string) => strin
     if (v.length > 4000 || /[\r\n]/.test(v)) throw new CourierApiError(`The ${f.label} doesn't look right.`, "input");
     if (v) credentials[f.name] = v;
   }
-  if (kind === "REDX") credentials.token = credentials.token!.replace(/^Bearer\s+/i, "");
-  const main = credentials.apiKey ?? credentials.clientId ?? credentials.token!;
+  for (const name of ["token", "apiToken"]) if (credentials[name]) credentials[name] = credentials[name].replace(/^Bearer\s+/i, "");
+  const main = credentials.apiKey ?? credentials.apiToken ?? credentials.token!;
   return { credentials, hint: main.length > 8 ? `••••${main.slice(-4)}` : "••••" };
 }
 
 /** `message` is shown to the brand and the owner: never put a response body or a key in it. */
 export class CourierApiError extends Error {
   kind: "auth" | "limit" | "missing" | "down" | "input";
-  constructor(message: string, kind: CourierApiError["kind"]) {
+  /** The HTTP status, when the courier answered. */
+  status?: number;
+  constructor(message: string, kind: CourierApiError["kind"], status?: number) {
     super(message);
     this.kind = kind;
+    this.status = status;
   }
 }
 
@@ -69,13 +70,13 @@ async function call(courier: string, url: string, init: { method?: string; heade
   } catch {
     throw new CourierApiError(`${courier} could not be reached. Followy tries again later.`, "down");
   }
-  if (res.status === 401 || res.status === 403) throw new CourierApiError(`${courier} did not accept these keys. Check them in the ${courier} merchant panel and save them again.`, "auth");
-  if (res.status === 429) throw new CourierApiError(`${courier}'s limit for requests was reached. Followy continues later.`, "limit");
-  if (res.status === 404) throw new CourierApiError(`${courier} doesn't know this parcel.`, "missing");
+  if (res.status === 401 || res.status === 403) throw new CourierApiError(`${courier} did not accept these keys. Check them in the ${courier} merchant panel and save them again.`, "auth", res.status);
+  if (res.status === 429) throw new CourierApiError(`${courier}'s limit for requests was reached. Followy continues later.`, "limit", res.status);
+  if (res.status === 404) throw new CourierApiError(`${courier} doesn't know this parcel.`, "missing", res.status);
   let body: unknown;
   try { body = await res.json(); } catch { body = null; }
   if (!res.ok || !body || typeof body !== "object") {
-    throw new CourierApiError(`${courier} answered with an error (${res.status}). Followy tries again later.`, res.status >= 400 && res.status < 500 ? "missing" : "down");
+    throw new CourierApiError(`${courier} answered with an error (${res.status}). Followy tries again later.`, res.status >= 400 && res.status < 500 ? "missing" : "down", res.status);
   }
   return Array.isArray(body) ? { data: body } : (body as Json);
 }
@@ -155,9 +156,78 @@ function steadfastParcel(p: Json): ApiParcel {
 
 // ── Pathao ────────────────────────────────────────────────────
 
+export type PathaoOrder = { status: string; reference: string; updatedAt: string };
+
+const PATHAO_KEYS_REFUSED = "Pathao did not accept this key. Create a new key in the Pathao panel (Developer's API, API V2.0) and save it here with Change keys.";
+
+/**
+ * Pathao's API V2. The key is an API token that lasts as long as the brand
+ * chose in the Pathao panel. When it has run out, the refresh token buys a new
+ * pair, once: `renewed` must save the pair before anything else happens.
+ */
+export class Pathao {
+  /** Parcels per request, requests per sync, and the pause between them. */
+  static readonly LIMITS = { batch: 1000, most: 5000, pause: 1200 };
+  private base = process.env.PATHAO_V2_API_URL || "https://courier-api.pathao.com";
+  private c: Credentials;
+  private renewed: (c: Credentials) => Promise<void>;
+  constructor(c: Credentials, renewed: (c: Credentials) => Promise<void>) { this.c = c; this.renewed = renewed; }
+
+  /** Checks the token as it is: a test must not use up the refresh token. */
+  async test() { await this.batchInfo(["FOLLOWY-TEST"]); }
+
+  /** The parcels Pathao knows, by consignment ID. Unknown ones are left out. */
+  async orders(consignmentIds: string[]): Promise<Map<string, PathaoOrder>> {
+    let body: Json;
+    try {
+      body = await this.batchInfo(consignmentIds);
+    } catch (error) {
+      if (!(error instanceof CourierApiError) || error.status !== 401 || !this.c.refreshToken) throw error;
+      await this.renew();
+      body = await this.batchInfo(consignmentIds);
+    }
+    return new Map(listIn(body, ["data"]).map((d) => [text(d.consignment_id), pathaoOrder(d)]));
+  }
+
+  private async batchInfo(consignmentIds: string[]): Promise<Json> {
+    try {
+      return await call("Pathao", `${this.base}/v2/orders/batch-info`, { method: "POST", headers: { authorization: `Bearer ${this.c.apiToken}` }, body: { consignment_ids: consignmentIds } });
+    } catch (error) {
+      if (!(error instanceof CourierApiError)) throw error;
+      if (error.status === 403) throw new CourierApiError("This Pathao key is not allowed to view orders. Edit the key in the Pathao panel, tick View orders and try again.", "auth", 403);
+      if (error.status === 401) throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth", 401);
+      // About the whole request, not about one parcel.
+      if (error.kind === "missing") throw new CourierApiError(`Pathao answered with an error (${error.status}). Followy tries again later.`, "down", error.status);
+      throw error;
+    }
+  }
+
+  private async renew() {
+    let body: Json;
+    try {
+      body = await call("Pathao", `${this.base}/v2/refresh-token`, { method: "POST", headers: {}, body: { refresh_token: this.c.refreshToken } });
+    } catch (error) {
+      if (error instanceof CourierApiError && (error.kind === "auth" || error.kind === "missing")) throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth", error.status);
+      throw error;
+    }
+    const token = text(body.api_token) || text(obj(body.data).api_token);
+    const refresh = text(body.refresh_token) || text(obj(body.data).refresh_token);
+    if (!token) throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth");
+    this.c = { ...this.c, apiToken: token, refreshToken: refresh };
+    await this.renewed(this.c);
+  }
+}
+
+const pathaoOrder = (d: Json): PathaoOrder => ({ status: text(d.order_status_slug) || text(d.order_status), reference: text(d.merchant_order_id), updatedAt: text(d.updated_at) });
+
 export type PathaoToken = { token: string; expiresAt: Date };
 
-export class Pathao {
+/** The day Pathao switches its first API off. Remove PathaoV1 after it. */
+export const PATHAO_V1_ENDS = "30 June 2027";
+
+/** Pathao's first API, for brands that connected with their merchant login. New connections use V2. */
+export class PathaoV1 {
+  static readonly LIMITS = { batch: 50, most: 200, pause: 1200 };
   private base = process.env.PATHAO_API_URL || "https://api-hermes.pathao.com";
   private c: Credentials;
   token: PathaoToken | null;
@@ -172,17 +242,29 @@ export class Pathao {
       });
     } catch (error) {
       // Pathao answers a wrong password with 400.
-      if (error instanceof CourierApiError && error.kind === "missing") throw new CourierApiError("Pathao did not accept these keys. Check them in the Pathao merchant panel and save them again.", "auth");
+      if (error instanceof CourierApiError && error.kind === "missing") throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth");
       throw error;
     }
     const token = text(body.access_token);
-    if (!token) throw new CourierApiError("Pathao did not accept these keys. Check them in the Pathao merchant panel.", "auth");
+    if (!token) throw new CourierApiError(PATHAO_KEYS_REFUSED, "auth");
     this.token = { token, expiresAt: new Date(Date.now() + Math.max(600, (Number(body.expires_in) || 3600) - 600) * 1000) };
   }
 
-  async test() { await this.signIn(); }
+  /** One request per parcel; V1 has no other way. */
+  async orders(consignmentIds: string[]): Promise<Map<string, PathaoOrder>> {
+    const found = new Map<string, PathaoOrder>();
+    for (const id of consignmentIds) {
+      try {
+        found.set(id, await this.order(id));
+      } catch (error) {
+        if (!(error instanceof CourierApiError) || error.kind !== "missing") throw error;
+      }
+      await wait(PathaoV1.LIMITS.pause);
+    }
+    return found;
+  }
 
-  async order(consignmentId: string): Promise<{ status: string; reference: string; updatedAt: string }> {
+  private async order(consignmentId: string): Promise<PathaoOrder> {
     if (!this.token || this.token.expiresAt <= new Date()) await this.signIn();
     const get = () => call("Pathao", `${this.base}/aladdin/api/v1/orders/${seg(consignmentId)}/info`, { headers: { authorization: `Bearer ${this.token!.token}` } });
     let body: Json;
@@ -193,8 +275,7 @@ export class Pathao {
       await this.signIn();
       body = await get();
     }
-    const d = obj(body.data);
-    return { status: text(d.order_status_slug) || text(d.order_status), reference: text(d.merchant_order_id), updatedAt: text(d.updated_at) };
+    return pathaoOrder(obj(body.data));
   }
 }
 
@@ -221,7 +302,7 @@ export class Redx {
 /** Sign in once with the given keys. Null when they work, otherwise what to tell the user. */
 export async function testCredentials(kind: CourierKind, c: Credentials): Promise<string | null> {
   try {
-    await (kind === "STEADFAST" ? new Steadfast(c) : kind === "PATHAO" ? new Pathao(c) : new Redx(c)).test();
+    await (kind === "STEADFAST" ? new Steadfast(c) : kind === "PATHAO" ? new Pathao(c, async () => {}) : new Redx(c)).test();
     return null;
   } catch (error) {
     if (error instanceof CourierApiError) return error.message;

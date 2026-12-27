@@ -622,9 +622,11 @@ model CourierConnection {
   credentialsEnc   String
   /// Last characters of the key, so people can tell which one is saved.
   keyHint          String
+  /// Which of the courier's APIs the keys are for. Pathao: 1 = merchant login (ends 30 June 2027), 2 = API token.
+  apiVersion       Int         @default(1)
   /// Random part of the webhook address the courier calls.
   webhookSecretEnc String
-  /// Pathao's sign-in token, reused until it expires.
+  /// Sign-in token of Pathao's first API, reused until it expires.
   tokenEnc         String?
   tokenExpiresAt   DateTime?
   autoSync         Boolean     @default(true)

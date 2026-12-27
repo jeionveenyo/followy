@@ -19,7 +19,7 @@ export type CourierCard = {
   name: string;
   fields: Array<{ name: string; label: string; secret: boolean; optional?: boolean; hint?: string }>;
   /** Null when not connected. */
-  connection: { keyHint: string; autoSync: boolean; syncing: boolean; lastSyncAt: Date | null; lastError: string | null; addedByOwner: boolean } | null;
+  connection: { keyHint: string; autoSync: boolean; syncing: boolean; lastSyncAt: Date | null; lastError: string | null; addedByOwner: boolean; outdated: string | null } | null;
   webhookUrl: string | null;
   /** Webhook parcels that still need a file (Pathao). */
   waiting: number;
@@ -47,6 +47,11 @@ const WHAT_SYNC_BRINGS: Record<string, string> = {
   STEADFAST: "Brings in every parcel that is still moving, with the customer's name and phone, and its result when it is decided. Older parcels come only as far as Steadfast lists them in past payouts, so upload a file once for the full history.",
   PATHAO: "Pathao doesn't tell other software the customer's phone. The sync updates the result of parcels Followy already has; new parcels come in with a file from the Pathao panel.",
   REDX: "Updates the result of parcels Followy already has. New parcels come in by themselves once the webhook address below is saved in the RedX panel. Older ones need a file.",
+};
+
+/** Where the keys are in the courier's panel. */
+const WHERE_KEYS_ARE: Record<string, string> = {
+  PATHAO: "In the Pathao merchant panel open Developer's API, API V2.0 and press Create key. Choose \"Does not expire\", tick View orders, then copy the API token and refresh token here.",
 };
 
 const TONE: Record<CourierImportRow["status"], { label: string; bg: string; fg: string }> = {
@@ -181,6 +186,7 @@ function Connection({ c, connect, sync, setAuto, disconnect, owner }: { c: Couri
             Key {on.keyHint}{on.addedByOwner && !owner ? ", added by Followy" : ""}. {on.syncing ? "Syncing now…" : on.lastSyncAt ? <span suppressHydrationWarning>Last sync {relative(on.lastSyncAt)}.</span> : "Not synced yet."}
           </p>
           {on.lastError && <Notice tone="error">{on.lastError}</Notice>}
+          {on.outdated && <Notice tone="warning">{on.outdated}</Notice>}
           {c.waiting > 0 && <Notice tone="warning">{num(c.waiting)} new {c.name} {c.waiting === 1 ? "parcel is" : "parcels are"} waiting for customer details. Upload the latest {c.name} file to add {c.waiting === 1 ? "it" : "them"}.</Notice>}
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-teal" checked={on.autoSync} disabled={working} onChange={(e) => { const next = e.target.checked; start(() => setAuto(c.kind, next)); }} />
@@ -215,7 +221,7 @@ function Connection({ c, connect, sync, setAuto, disconnect, owner }: { c: Couri
               {f.hint && <span className="font-normal text-muted">{f.hint}</span>}
             </Field>
           ))}
-          <p className="m-0 text-[13px] text-muted">Copy these from the API page of the {c.name} merchant panel. They are stored encrypted and never shown again.</p>
+          <p className="m-0 text-[13px] text-muted">{WHERE_KEYS_ARE[c.kind] ?? `Copy these from the API page of the ${c.name} merchant panel.`} They are stored encrypted and never shown again.</p>
           {state.error && <Notice tone="error">{state.error}</Notice>}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>{pending ? `Checking with ${c.name}…` : "Test and save"}</Button>

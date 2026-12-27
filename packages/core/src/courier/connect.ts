@@ -8,7 +8,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createVendorDb, VendorKey, type CourierKind, type OrderStatus, type PrismaClient, type VendorDb } from "@followy/db";
 import { COURIER_FILE_MAX_BYTES, CourierFileError, isPdfOrImage, type SkipReason } from "./sheet.ts";
 import { COURIER_KINDS, COURIER_NAME } from "./status.ts";
-import { CourierApiError, CREDENTIALS, readCredentials, testCredentials, text, type Credentials } from "./api.ts";
+import { CourierApiError, CREDENTIALS, PATHAO_V1_ENDS, readCredentials, testCredentials, text, type Credentials } from "./api.ts";
 
 type CourierDb = Pick<PrismaClient, "courierImport" | "courierConnection">;
 type Brand = { db: VendorDb | PrismaClient; key: VendorKey; vendorId: string; byOwner: boolean };
@@ -37,7 +37,7 @@ export async function connectCourier(brand: Brand, kind: CourierKind, form: (nam
   if (problem) throw new CourierApiError(problem, "input");
   const now = new Date();
   const data = {
-    credentialsEnc: brand.key.encrypt(JSON.stringify(credentials)), keyHint: hint, tokenEnc: null, tokenExpiresAt: null,
+    credentialsEnc: brand.key.encrypt(JSON.stringify(credentials)), keyHint: hint, apiVersion: kind === "PATHAO" ? 2 : 1, tokenEnc: null, tokenExpiresAt: null,
     autoSync: true, syncRequestedAt: now, nextSyncAt: now, lastError: null, backfilledAt: null, addedByOwner: brand.byOwner,
   };
   const t = tables(brand).courierConnection;
@@ -63,7 +63,7 @@ const IMPORT_FIELDS = {
   id: true, fileName: true, courier: true, byOwner: true, status: true, error: true, readByAi: true, rows: true, customersNew: true, customersSeen: true, parcelsNew: true, parcelsUpdated: true,
   delivered: true, returned: true, paidReturns: true, cancelled: true, pending: true, deliveredAmount: true, skipped: true, createdAt: true, finishedAt: true,
 } as const;
-const CONNECTION_FIELDS = { kind: true, keyHint: true, autoSync: true, syncRequestedAt: true, syncStartedAt: true, lastSyncAt: true, lastError: true, addedByOwner: true } as const;
+const CONNECTION_FIELDS = { kind: true, keyHint: true, apiVersion: true, autoSync: true, syncRequestedAt: true, syncStartedAt: true, lastSyncAt: true, lastError: true, addedByOwner: true } as const;
 
 /** Uploads and connections for the page. Only columns the owner console may read. */
 export async function courierOverview(db: VendorDb | PrismaClient, vendorId: string) {
@@ -100,8 +100,8 @@ export async function receiveCourierWebhook(vendorId: string, secret: string, bo
   const { kind } = connection;
   let headers: Record<string, string> = {};
   if (kind === "PATHAO") {
-    const integration = (JSON.parse(key.decrypt(connection.credentialsEnc)) as Credentials).webhookSecret;
     // Pathao checks this header on every answer.
+    const integration = (JSON.parse(key.decrypt(connection.credentialsEnc)) as Credentials).webhookSecret;
     if (integration) headers = { "X-Pathao-Merchant-Webhook-Integration-Secret": integration };
   }
   const ok = { status: kind === "PATHAO" ? 202 : 200, headers };
@@ -125,6 +125,8 @@ export async function receiveCourierWebhook(vendorId: string, secret: string, bo
 
 type Overview = Awaited<ReturnType<typeof courierOverview>>;
 
+const OLD_PATHAO = `This connection uses Pathao's old API, which stops working on ${PATHAO_V1_ENDS}. Create an API V2.0 key in the Pathao panel and save it here with Change keys.`;
+
 /** The overview in the shape of the shared page (packages/ui courier-center). */
 export function courierPageData(o: Overview, extra: { webhookUrls?: Partial<Record<CourierKind, string>>; waiting?: Partial<Record<CourierKind, number>> } = {}) {
   return {
@@ -132,7 +134,7 @@ export function courierPageData(o: Overview, extra: { webhookUrls?: Partial<Reco
       const c = o.connections.find((x) => x.kind === kind);
       return {
         kind, name: COURIER_NAME[kind], fields: CREDENTIALS[kind],
-        connection: c ? { keyHint: c.keyHint, autoSync: c.autoSync, syncing: !!(c.syncRequestedAt || c.syncStartedAt), lastSyncAt: c.lastSyncAt, lastError: c.lastError, addedByOwner: c.addedByOwner } : null,
+        connection: c ? { keyHint: c.keyHint, autoSync: c.autoSync, syncing: !!(c.syncRequestedAt || c.syncStartedAt), lastSyncAt: c.lastSyncAt, lastError: c.lastError, addedByOwner: c.addedByOwner, outdated: kind === "PATHAO" && c.apiVersion < 2 ? OLD_PATHAO : null } : null,
         webhookUrl: extra.webhookUrls?.[kind] ?? null,
         waiting: extra.waiting?.[kind] ?? 0,
       };

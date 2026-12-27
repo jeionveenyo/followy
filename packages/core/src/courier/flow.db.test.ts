@@ -11,7 +11,7 @@ import { PDFDocument } from "pdf-lib";
 import { adminDb, createVendorDb, createWrappedDataKey, encryptPlatformSecret, ownerOnlyDb, VendorKey, type VendorDb } from "@followy/db";
 import { addOrMergeCustomer } from "../customers.ts";
 import { addOrder, decideOrder, recalcCustomer } from "../orders.ts";
-import { connectCourier, courierOverview, queueCourierFile, receiveCourierWebhook, requestSync } from "./connect.ts";
+import { connectCourier, courierOverview, courierPageData, queueCourierFile, receiveCourierWebhook, requestSync } from "./connect.ts";
 import type { BrandContext } from "./parcels.ts";
 import { runCourierWork } from "./work.ts";
 
@@ -26,7 +26,7 @@ const errors: unknown[] = [];
 // ── Stand-ins ─────────────────────────────────────────────────
 
 const steadfast = { active: [] as object[], status: {} as Record<string, string>, payouts: {} as Record<string, object[]> };
-const pathao = { orders: {} as Record<string, { order_status: string; merchant_order_id?: string }>, signIns: 0 };
+const pathao = { orders: {} as Record<string, { order_status: string; merchant_order_id?: string }>, signIns: 0, token: "t1", refresh: "r1", renewals: [] as string[], requests: [] as number[] };
 const redx = { parcels: {} as Record<string, object> };
 const claude = { mode: "ok" as "ok" | "no-credit" | "wrong-numbers", asked: [] as string[] };
 
@@ -51,6 +51,20 @@ const server = createServer(async (req, res) => {
     if (!raw.includes('"client_secret":"good"')) return send(400, { message: "The user credentials were incorrect." });
     pathao.signIns++;
     return send(200, { access_token: `t${pathao.signIns}`, refresh_token: "r", expires_in: 432000 });
+  }
+  if (path === "/pt/v2/refresh-token") {
+    const given = (JSON.parse(raw) as { refresh_token: string }).refresh_token;
+    if (given !== pathao.refresh) return send(401, {});
+    pathao.renewals.push(given);
+    pathao.refresh = "r2";
+    return send(200, { token_type: "Bearer", api_token: pathao.token, refresh_token: "r2", expires_in: 3600, refresh_token_expires_in: 2595600 });
+  }
+  if (path === "/pt/v2/orders/batch-info") {
+    if (req.headers.authorization === "Bearer no-orders") return send(403, {});
+    if (req.headers.authorization !== `Bearer ${pathao.token}`) return send(401, {});
+    const ids = (JSON.parse(raw) as { consignment_ids: string[] }).consignment_ids;
+    pathao.requests.push(ids.length);
+    return send(200, { type: "success", code: 200, data: ids.flatMap((id) => (pathao.orders[id] ? [{ consignment_id: id, merchant_order_id: null, updated_at: "2026-12-17 12:49:22", ...pathao.orders[id] }] : [])) });
   }
   const order = path.match(/^\/pt\/aladdin\/api\/v1\/orders\/(.+)\/info/)?.[1];
   if (order) return pathao.orders[order] ? send(200, { data: { consignment_id: order, ...pathao.orders[order] } }) : send(404, {});
@@ -106,7 +120,7 @@ before(async () => {
   if (skip) return;
   await new Promise<void>((r) => { server.listen(0, "127.0.0.1", r); });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  Object.assign(process.env, { STEADFAST_API_URL: `${base}/sf`, PATHAO_API_URL: `${base}/pt`, REDX_API_URL: `${base}/rx`, CLAUDE_API_URL: `${base}/ai` });
+  Object.assign(process.env, { STEADFAST_API_URL: `${base}/sf`, PATHAO_API_URL: `${base}/pt`, PATHAO_V2_API_URL: `${base}/pt`, REDX_API_URL: `${base}/rx`, CLAUDE_API_URL: `${base}/ai` });
   assert.equal(await owner().aiSettings.count(), 0, "Remove the Claude key from this database first: the test uses its own.");
   const wrappedDataKey = createWrappedDataKey();
   const v = await owner().vendor.create({ data: { name: "Courier test", slug: `courier-test-${Date.now()}`, contactEmail: "courier-test@example.com", status: "ACTIVE", wrappedDataKey } });
@@ -301,30 +315,83 @@ test("Priority Level follows delivered orders, in bulk and one by one", { skip }
   assert.deepEqual([await entries(two), await entries(five), await entries(alert)], [[["Regular", "Special", 3]], [["Regular", "Priority", 5]], []]);
 });
 
-test("Pathao: known parcels by status, webhook for new ones", { skip }, async () => {
+test("Pathao: known parcels by status, webhook for new ones, tokens renewed", { skip }, async () => {
   const brand = { db, key, vendorId, byOwner: false };
-  await upload("pathao.csv", csv("Consignment ID,Recipient Name,Recipient Phone,Collectable Amount,Order Status,Created Date", `PT-1,Path Buyer,01711888001,650,In_Transit,${new Date().toISOString().slice(0, 10)}`), { courier: "PATHAO" });
+  const today = new Date().toISOString().slice(0, 10);
+  await upload("pathao.csv", csv("Consignment ID,Recipient Name,Recipient Phone,Collectable Amount,Order Status,Created Date", `PT-1,Path Buyer,01711888001,650,In_Transit,${today}`, `PT-8,Path Buyer,01711888001,300,In_Transit,${today}`), { courier: "PATHAO" });
   pathao.orders = { "PT-1": { order_status: "Paid_Return" }, "PT-2": { order_status: "Pending", merchant_order_id: "WEB-9" }, "PT-3": { order_status: "Pending" } };
-  const form = (secret: string) => (n: string) => ({ clientId: "client-1", clientSecret: secret, username: "a@b.co", password: "p", webhookSecret: "hook" })[n] ?? "";
+  const form = (apiToken: string) => (n: string) => ({ apiToken, refreshToken: "r1", webhookSecret: "hook" })[n] ?? "";
+  const saved = async () => {
+    const c = await db.courierConnection.findFirstOrThrow({ where: { kind: "PATHAO" } });
+    return { ...c, keys: JSON.parse(key.decrypt(c.credentialsEnc)) as Record<string, string> };
+  };
   await assert.rejects(() => connectCourier(brand, "PATHAO", form("bad")), /did not accept/);
-  await connectCourier(brand, "PATHAO", form("good"));
+  await assert.rejects(() => connectCourier(brand, "PATHAO", form("no-orders")), /tick View orders/);
+  assert.deepEqual(pathao.renewals, [], "a test must not use up the refresh token");
+  await connectCourier(brand, "PATHAO", form("Bearer t1"));
   await work();
   const c = await byPhone("01711888001");
-  assert.deepEqual([c.returnedOrders, c.paidReturnOrders, c.pendingOrders], [1, 1, 0]);
+  // PT-8 is unknown to Pathao and stays open.
+  assert.deepEqual([c.returnedOrders, c.paidReturnOrders, c.pendingOrders], [1, 1, 1]);
+  assert.equal(c.orders.find((o) => o.consignmentId === "PT-8")!.courierStatus, "not found");
+  assert.equal((await saved()).apiVersion, 2);
 
   const agentOrder = await addOrder(db, key, vendorId, { customerId: c.id, amount: 999, reference: "WEB-9" });
-  const conn = await db.courierConnection.findFirstOrThrow({ where: { kind: "PATHAO" } });
-  const secret = key.decrypt(conn.webhookSecretEnc);
+  const secret = key.decrypt((await saved()).webhookSecretEnc);
   assert.equal((await receiveCourierWebhook(vendorId, "x".repeat(32), { event: "order.created", consignment_id: "PT-2" })).status, 404);
   const reply = await receiveCourierWebhook(vendorId, secret, { event: "webhook_integration" });
   assert.deepEqual(reply, { status: 202, headers: { "X-Pathao-Merchant-Webhook-Integration-Secret": "hook" } });
   for (const id of ["PT-2", "PT-3"]) await receiveCourierWebhook(vendorId, secret, { event: "order.created", consignment_id: id });
+  // The token has run out: a new pair is bought once and saved.
+  pathao.token = "t2";
   await requestSync(brand, "PATHAO");
   await work();
   assert.equal((await db.order.findUniqueOrThrow({ where: { id: agentOrder.id } })).consignmentId, "PT-2");
   assert.deepEqual((await db.courierInbox.findMany()).map((i) => i.externalId), ["PT-3"]);
-  // The sign-in is reused.
-  assert.equal(pathao.signIns, 2);
+  assert.deepEqual(pathao.renewals, ["r1"]);
+  const now = await saved();
+  assert.deepEqual([now.keys.apiToken, now.keys.refreshToken, now.keys.webhookSecret, now.lastError], ["t2", "r2", "hook", null]);
+
+  // A refresh token that no longer works: the brand is told what to do.
+  pathao.token = "t3";
+  pathao.refresh = "other";
+  await requestSync(brand, "PATHAO");
+  await work();
+  assert.match((await saved()).lastError!, /Create a new key/);
+});
+
+test("Pathao: more parcels than fit in one request", { skip }, async () => {
+  const brand = { db, key, vendorId, byOwner: false };
+  const today = new Date().toISOString().slice(0, 10);
+  const ids = Array.from({ length: 1100 }, (_, i) => `PB-${i}`);
+  await upload("many.csv", csv("Consignment ID,Recipient Name,Recipient Phone,Collectable Amount,Order Status,Created Date", ...ids.map((id) => `${id},Many Buyer,01711888002,100,In_Transit,${today}`)), { courier: "PATHAO" });
+  pathao.orders = Object.fromEntries(ids.map((id) => [id, { order_status: "Delivered" }]));
+  pathao.requests = [];
+  await connectCourier(brand, "PATHAO", (n) => (n === "apiToken" ? pathao.token : ""));
+  await work();
+  assert.equal((await byPhone("01711888002")).deliveredOrders, 1100);
+  assert.ok(pathao.requests.length >= 3 && Math.max(...pathao.requests) === 1000, String(pathao.requests));
+});
+
+test("Pathao: a brand still on the old API keeps syncing and is told to move", { skip }, async () => {
+  const brand = { db, key, vendorId, byOwner: false };
+  await upload("old.csv", csv("Consignment ID,Recipient Name,Recipient Phone,Collectable Amount,Order Status,Created Date", `PO-1,Old Buyer,01711888003,650,In_Transit,${new Date().toISOString().slice(0, 10)}`), { courier: "PATHAO" });
+  await db.order.deleteMany({ where: { consignmentId: { startsWith: "PT-" } } });
+  pathao.orders = { "PO-1": { order_status: "Delivered" } };
+  const old = { clientId: "client-1", clientSecret: "good", username: "a@b.co", password: "p" };
+  await db.courierConnection.updateMany({ where: { kind: "PATHAO" }, data: { apiVersion: 1, credentialsEnc: key.encrypt(JSON.stringify(old)) } });
+  const notice = async () => courierPageData(await courierOverview(adminDb(), vendorId)).couriers.find((c) => c.kind === "PATHAO")!.connection!.outdated;
+  for (let i = 0; i < 2; i++) {
+    await requestSync(brand, "PATHAO");
+    await work();
+  }
+  assert.equal((await byPhone("01711888003")).deliveredOrders, 1);
+  assert.equal(pathao.signIns, 1, "the sign-in is reused");
+  assert.match((await notice())!, /30 June 2027/);
+  // The owner can move the brand to a V2 key.
+  await connectCourier({ ...brand, db: adminDb(), byOwner: true }, "PATHAO", (n) => (n === "apiToken" ? pathao.token : ""));
+  await work();
+  assert.equal(await notice(), null);
 });
 
 test("RedX: a new parcel through the webhook, then its result", { skip }, async () => {

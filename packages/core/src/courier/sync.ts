@@ -13,7 +13,7 @@
  */
 import type { CourierConnection, CourierKind } from "@followy/db";
 import { DAY } from "../rules.ts";
-import { CourierApiError, Pathao, Redx, STEADFAST_ACTIVE, Steadfast, wait, type ApiParcel, type Credentials } from "./api.ts";
+import { CourierApiError, Pathao, PathaoV1, Redx, STEADFAST_ACTIVE, Steadfast, wait, type ApiParcel, type Credentials, type PathaoOrder } from "./api.ts";
 import { saveHistories } from "./history.ts";
 import { NO_COUNTS, saveParcels, saveStatuses, type BrandContext, type ParcelCounts, type SaveResult, type StatusAnswer } from "./parcels.ts";
 import type { Parcel } from "./sheet.ts";
@@ -21,10 +21,9 @@ import { courierKindOf, readStatus } from "./status.ts";
 import { readAmount, readDate, readPhone, readPlace } from "./values.ts";
 
 const SYNC_EVERY = 60 * 60_000;
-/** Status checks per sync, and the pause between them (each courier's own limit). */
-const CHECKS: Record<CourierKind, { most: number; pause: number }> = {
+/** Status checks per sync, and the pause between them (each courier's own limit). Pathao's are in api.ts. */
+const CHECKS: Record<Exclude<CourierKind, "PATHAO">, { most: number; pause: number }> = {
   STEADFAST: { most: 600, pause: 100 },
-  PATHAO: { most: 200, pause: 1200 },
   REDX: { most: 300, pause: 250 },
 };
 /** Couriers forget parcels after about three months. */
@@ -116,9 +115,12 @@ async function ordersToCheck({ ctx: { db }, connection }: Run): Promise<KnownOrd
   });
 }
 
+/** Unknown to the courier: note it was asked and go on. */
+const NOT_FOUND = { status: "PENDING" as const, paidReturn: false, courierStatus: "not found" };
+
 /** Ask the courier about each order. Returns whether some are left for the next round. */
-async function checkOrders(run: Run, orders: KnownOrder[], ask: (o: KnownOrder) => Promise<Omit<StatusAnswer, "orderId">>): Promise<boolean> {
-  const { most, pause } = CHECKS[run.connection.kind];
+async function checkOrders(run: Run, kind: keyof typeof CHECKS, orders: KnownOrder[], ask: (o: KnownOrder) => Promise<Omit<StatusAnswer, "orderId">>): Promise<boolean> {
+  const { most, pause } = CHECKS[kind];
   let answers: StatusAnswer[] = [];
   const save = async () => {
     if (answers.length) run.results.push(await saveStatuses(run.ctx, answers));
@@ -131,8 +133,7 @@ async function checkOrders(run: Run, orders: KnownOrder[], ask: (o: KnownOrder) 
         answers.push({ orderId: o.id, ...(await ask(o)) });
       } catch (error) {
         if (!(error instanceof CourierApiError) || error.kind !== "missing") throw error;
-        // Unknown to the courier: note it was asked and go on.
-        answers.push({ orderId: o.id, status: "PENDING", paidReturn: false, courierStatus: "not found" });
+        answers.push({ orderId: o.id, ...NOT_FOUND });
       }
       if (answers.length >= 50) await save();
       await wait(pause);
@@ -164,7 +165,7 @@ async function syncSteadfast(run: Run): Promise<boolean> {
   await saveApiParcels(run, [...active.values()]);
 
   const gone = (await ordersToCheck(run)).filter((o) => !o.consignmentId || !active.has(o.consignmentId));
-  const more = await checkOrders(run, gone, async (o) => answerOf(await api.status(o.consignmentId, o.trackingCode), "STEADFAST"));
+  const more = await checkOrders(run, "STEADFAST", gone, async (o) => answerOf(await api.status(o.consignmentId, o.trackingCode), "STEADFAST"));
 
   const { backfilledAt, syncRequestedAt } = run.connection;
   if (!backfilledAt || syncRequestedAt || backfilledAt.getTime() < Date.now() - PAYOUTS_EVERY) {
@@ -190,41 +191,62 @@ async function syncSteadfast(run: Run): Promise<boolean> {
 }
 
 async function syncPathao(run: Run): Promise<boolean> {
-  const { ctx: { db, key }, connection } = run;
-  const saved = connection.tokenEnc && connection.tokenExpiresAt ? { token: key.decrypt(connection.tokenEnc), expiresAt: connection.tokenExpiresAt } : null;
-  const api = new Pathao(run.credentials, saved);
-  try {
-    // Parcels the webhook named: find the order the brand typed in with the same order number.
-    const inbox = await db.courierInbox.findMany({ where: { kind: "PATHAO", checkedAt: null }, orderBy: { createdAt: "asc" }, take: 100 });
-    for (const item of inbox) {
-      let reference = item.reference;
-      try {
-        reference ??= (await api.order(item.externalId)).reference || null;
-      } catch (error) {
-        if (!(error instanceof CourierApiError) || error.kind !== "missing") throw error;
-      }
-      const matches = reference ? await db.order.findMany({ where: { reference: { equals: reference, mode: "insensitive" }, consignmentId: null, status: "PENDING" }, select: { id: true, courierId: true, courier: { select: { name: true } } }, take: 2 }) : [];
-      const order = matches.length === 1 && (!matches[0]!.courier || courierKindOf(matches[0]!.courier.name) === "PATHAO") ? matches[0]! : null;
-      if (order) {
-        const courier = order.courierId ?? (await db.courier.findMany({ select: { id: true, name: true } })).find((c) => courierKindOf(c.name) === "PATHAO")?.id ?? null;
-        await db.order.update({ where: { id: order.id }, data: { consignmentId: item.externalId, courierId: courier } });
-        await db.courierInbox.delete({ where: { id: item.id } });
-      } else {
-        // Kept, so the page can say how many parcels need a file.
-        await db.courierInbox.update({ where: { id: item.id }, data: { checkedAt: new Date(), reference } });
-      }
-      await wait(CHECKS.PATHAO.pause);
-    }
-    const orders = (await ordersToCheck(run)).filter((o) => o.consignmentId || o.trackingCode);
-    return await checkOrders(run, orders, async (o) => {
-      const answer = await api.order((o.consignmentId ?? o.trackingCode)!);
-      return answerOf(answer.status, "PATHAO", readDate(answer.updatedAt));
+  const { ctx: { db, key }, connection, credentials } = run;
+  if (credentials.apiToken) {
+    const api = new Pathao(credentials, async (renewed) => {
+      // Not when the brand saved another key in the meantime.
+      await db.courierConnection.updateMany({ where: { id: connection.id, credentialsEnc: connection.credentialsEnc }, data: { credentialsEnc: key.encrypt(JSON.stringify(renewed)) } });
     });
+    return syncPathaoWith(run, api, Pathao.LIMITS);
+  }
+  const saved = connection.tokenEnc && connection.tokenExpiresAt ? { token: key.decrypt(connection.tokenEnc), expiresAt: connection.tokenExpiresAt } : null;
+  const api = new PathaoV1(credentials, saved);
+  try {
+    return await syncPathaoWith(run, api, PathaoV1.LIMITS);
   } finally {
     if (api.token && api.token.token !== saved?.token) {
-      await db.courierConnection.updateMany({ where: { id: connection.id }, data: { tokenEnc: key.encrypt(api.token.token), tokenExpiresAt: api.token.expiresAt } });
+      await db.courierConnection.updateMany({ where: { id: connection.id, credentialsEnc: connection.credentialsEnc }, data: { tokenEnc: key.encrypt(api.token.token), tokenExpiresAt: api.token.expiresAt } });
     }
   }
+}
+
+async function syncPathaoWith(run: Run, api: Pick<Pathao, "orders">, { batch, most, pause }: typeof Pathao.LIMITS): Promise<boolean> {
+  const { db } = run.ctx;
+  // Parcels the webhook named: find the order the brand typed in with the same order number.
+  const inbox = await db.courierInbox.findMany({ where: { kind: "PATHAO", checkedAt: null }, orderBy: { createdAt: "asc" }, take: 100 });
+  const unnamed = inbox.filter((i) => !i.reference).map((i) => i.externalId);
+  const named = unnamed.length ? await api.orders(unnamed) : new Map<string, PathaoOrder>();
+  await run.alive();
+  for (const item of inbox) {
+    const reference = item.reference ?? (named.get(item.externalId)?.reference || null);
+    const matches = reference ? await db.order.findMany({ where: { reference: { equals: reference, mode: "insensitive" }, consignmentId: null, status: "PENDING" }, select: { id: true, courierId: true, courier: { select: { name: true } } }, take: 2 }) : [];
+    const order = matches.length === 1 && (!matches[0]!.courier || courierKindOf(matches[0]!.courier.name) === "PATHAO") ? matches[0]! : null;
+    if (order) {
+      const courier = order.courierId ?? (await db.courier.findMany({ select: { id: true, name: true } })).find((c) => courierKindOf(c.name) === "PATHAO")?.id ?? null;
+      await db.order.update({ where: { id: order.id }, data: { consignmentId: item.externalId, courierId: courier } });
+      await db.courierInbox.delete({ where: { id: item.id } });
+    } else {
+      // Kept, so the page can say how many parcels need a file.
+      await db.courierInbox.update({ where: { id: item.id }, data: { checkedAt: new Date(), reference } });
+    }
+  }
+
+  const orders = await ordersToCheck(run);
+  for (let i = 0; i < Math.min(orders.length, most); i += batch) {
+    if (i) await wait(pause);
+    const asked = orders.slice(i, i + batch);
+    const idOf = (o: KnownOrder) => (o.consignmentId ?? o.trackingCode)!;
+    const found = await api.orders([...new Set(asked.map(idOf))]);
+    const answers = asked.map((o): StatusAnswer => {
+      const answer = found.get(idOf(o));
+      return { orderId: o.id, ...(answer ? answerOf(answer.status, "PATHAO", readDate(answer.updatedAt)) : NOT_FOUND) };
+    });
+    for (let n = 0; n < answers.length; n += 100) {
+      run.results.push(await saveStatuses(run.ctx, answers.slice(n, n + 100)));
+      await run.alive();
+    }
+  }
+  return orders.length > most;
 }
 
 async function syncRedx(run: Run): Promise<boolean> {
@@ -247,7 +269,7 @@ async function syncRedx(run: Run): Promise<boolean> {
     await saveApiParcels(run, parcels);
     await db.courierInbox.deleteMany({ where: { id: { in: done } } });
   }
-  const more = await checkOrders(run, await ordersToCheck(run), async (o) => answerOf((await api.parcel((o.consignmentId ?? o.trackingCode)!)).status, "REDX"));
+  const more = await checkOrders(run, "REDX", await ordersToCheck(run), async (o) => answerOf((await api.parcel((o.consignmentId ?? o.trackingCode)!)).status, "REDX"));
   if (!inbox.length && !more) {
     // Keys are checked even when there is nothing to ask about.
     await api.test();
