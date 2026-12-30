@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./rules": "./src/rules.ts",
+    "./contact-links": "./src/contact-links.ts",
     "./courier": "./src/courier/index.ts"
   },
   "scripts": {

@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { can } from "@followy/auth";
 import {
-  addOrder, addTask, assignCustomers, CustomerInputError, customerLabel, decideOrder, logFollowUp, OrderInputError,
-  PERMISSIONS, refreshNextFollowUp, saveLogistics, updateCustomerDetails,
+  addOrder, addTask, assignCustomers, CustomerInputError, customerLabel, decideOrder, logFollowUp, logOutreach, OrderInputError, OutreachError, sendCustomerEmail,
+  PERMISSIONS, refreshNextFollowUp, saveLogistics, startOutreach, updateCustomerDetails,
 } from "@followy/core";
 import type { OrderStatus } from "@followy/db";
 import { fromDhakaInput } from "@followy/ui";
@@ -68,6 +68,49 @@ export async function logConversation(customerId: string, note: string, transcri
     note: note.trim() || null,
     transcript: transcript.trim() || null,
   });
+  done(customer.id);
+  return { ok: true };
+}
+
+/** The Call, WhatsApp or SMS button was pressed: on the timeline at once, under this user's name. */
+export async function startContact(customerId: string, channel: string): Promise<Result> {
+  const { db, user, customer } = await ctxFor(customerId);
+  if (!customer) return { ok: false, error: "Customer not found." };
+  try {
+    await startOutreach(db, user.vendorId, { customerId: customer.id, agentId: user.id, channel });
+  } catch (error) {
+    if (error instanceof OutreachError) return { ok: false, error: error.message };
+    throw error;
+  }
+  done(customer.id);
+  return { ok: true };
+}
+
+/** After the Call, WhatsApp or SMS button: what the agent says happened. */
+export async function logContact(customerId: string, result: string, note: string): Promise<Result> {
+  const { db, key, user, customer } = await ctxFor(customerId);
+  if (!customer) return { ok: false, error: "Customer not found." };
+  try {
+    await logOutreach(db, key, user.vendorId, { customerId: customer.id, agentId: user.id, result, note });
+  } catch (error) {
+    if (error instanceof OutreachError) return { ok: false, error: error.message };
+    throw error;
+  }
+  done(customer.id);
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/** "Send email": goes out from Followy's own account, then lands on the timeline. */
+export async function emailCustomer(customerId: string, subject: string, message: string): Promise<Result> {
+  const { db, key, user, vendor, customer } = await ctxFor(customerId);
+  if (!customer) return { ok: false, error: "Customer not found." };
+  try {
+    await sendCustomerEmail(db, key, vendor, { customer, agentId: user.id, subject, message });
+  } catch (error) {
+    if (error instanceof OutreachError) return { ok: false, error: error.message };
+    throw error;
+  }
   done(customer.id);
   return { ok: true };
 }

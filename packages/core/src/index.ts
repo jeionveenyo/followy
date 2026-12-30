@@ -5,6 +5,8 @@ export * from "./orders.ts";
 export * from "./cohorts.ts";
 export * from "./tasks.ts";
 export * from "./followups.ts";
+export * from "./outreach.ts";
+export * from "./contact-links.ts";
 export * from "./assign.ts";
 export * from "./vendors.ts";
 export * from "./billing.ts";

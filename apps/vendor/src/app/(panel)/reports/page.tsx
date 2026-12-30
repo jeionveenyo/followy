@@ -23,7 +23,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const [orders, followUps, agents, newCustomers, totalCustomers, monthly, levels, purchases] = await Promise.all([
     db.order.groupBy({ by: ["status"], where: { orderedAt: { gte: since } }, _count: true, _sum: { amount: true } }),
-    db.followUp.findMany({ where: { createdAt: { gte: since }, outcome: { notIn: ["HISTORY", "LEVEL"] } }, select: { agentId: true, outcome: true, mood: true } }),
+    db.followUp.findMany({ where: { createdAt: { gte: since }, outcome: { notIn: ["HISTORY", "LEVEL", "STARTED"] } }, select: { agentId: true, outcome: true, mood: true } }),
     db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true } }),
     db.customer.count({ where: { createdAt: { gte: since } } }),
     db.customer.count(),

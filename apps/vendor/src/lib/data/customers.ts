@@ -122,7 +122,7 @@ export async function listCustomers(filters: CustomerFilters) {
 
   // Today's list counts (for the button and the assign pool).
   const todayAll = withReason.filter(({ c, reason }) => reason && mineToday(c));
-  const pool: Record<Channel, number> = { CALL: 0, SMS: 0, EMAIL: 0 };
+  const pool: Record<Channel, number> = { CALL: 0, SMS: 0, EMAIL: 0, WHATSAPP: 0 };
   for (const { c, reason } of todayAll) if (!c.assignedToId) pool[channelFor(c, now, reason)]++;
 
   return {

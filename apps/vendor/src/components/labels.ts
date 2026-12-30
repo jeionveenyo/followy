@@ -38,19 +38,32 @@ export const OUTCOME: Record<Outcome, string> = {
   BUSY: "Busy",
   WRONG_NUMBER: "Wrong number",
   CALL_BACK_LATER: "Call later",
-  SENT: "SMS / email sent",
+  SENT: "Message sent",
   NOT_INTERESTED: "Not interested",
   COMPLAINT: "Complaint",
   NOTE: "Note",
   HISTORY: "First history",
   LEVEL: "Priority Level changed",
+  STARTED: "Opened",
 };
 
 export const CHANNEL: Record<Channel, { label: string; suggested: string; style: Tone }> = {
   CALL: { label: "Call", suggested: "Suggested: Call", style: { bg: "#D7EFEA", fg: "#0A5F52" } },
   SMS: { label: "SMS", suggested: "Suggested: SMS", style: { bg: "#FCEBC2", fg: "#7A5410" } },
   EMAIL: { label: "Email", suggested: "Suggested: Email", style: { bg: "#E4E7EB", fg: "#13212E" } },
+  WHATSAPP: { label: "WhatsApp", suggested: "Suggested: WhatsApp", style: { bg: "#D7EFEA", fg: "#0A5F52" } },
 };
+
+/** Timeline sentence for a contact made from the customer page, or null for other entries. */
+export function contactText(f: { agent: string; channel: Channel; outcome: Outcome }, customer: string): string | null {
+  if (f.outcome === "STARTED") {
+    if (f.channel === "CALL") return `${f.agent} started a call to ${customer}.`;
+    return f.channel === "WHATSAPP" ? `${f.agent} opened the WhatsApp chat with ${customer}.` : `${f.agent} opened an SMS to ${customer}.`;
+  }
+  if (f.outcome !== "SENT") return null;
+  const what = { CALL: "a message", SMS: "an SMS", EMAIL: "an email", WHATSAPP: "a WhatsApp message" }[f.channel];
+  return `${f.agent} sent ${what} to ${customer}.`;
+}
 
 export const RATING: Record<string, { label: string; style: Tone }> = {
   AWESOME: { label: "Awesome", style: { bg: "#0E7C6B", fg: "#FFFFFF" } },
