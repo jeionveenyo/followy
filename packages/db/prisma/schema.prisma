@@ -502,6 +502,7 @@ enum Channel {
   CALL
   SMS
   EMAIL
+  WHATSAPP
 }
 
 enum Outcome {
@@ -519,6 +520,8 @@ enum Outcome {
   HISTORY
   /// The Priority Level changed by itself, written by Followy.
   LEVEL
+  /// Someone pressed Call, WhatsApp or SMS and hasn't said yet how it went.
+  STARTED
 }
 
 /// What happened when an agent contacted a customer (the timeline).

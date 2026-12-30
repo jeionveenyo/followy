@@ -70,6 +70,20 @@ ${html.join("\n")}
 const hello = (name: string) => `Hi ${name.trim().split(/\s+/)[0] || "there"},`;
 
 export const emails = {
+  /** A brand writes to its own customer from the customer page. */
+  customerMessage(brand: string, subject: string, message: string): Email {
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:${SAND};font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SAND}"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px;font-size:20px;font-weight:800;color:${INK}">${esc(brand)}</td></tr>
+<tr><td style="background:#ffffff;border-radius:16px;padding:28px;font-size:15px;line-height:1.6;color:${INK}">${esc(message).replace(/\r?\n/g, "<br>")}</td></tr>
+<tr><td style="padding:16px 4px;font-size:12px;line-height:1.5;color:${MUTED}">Sent by ${esc(brand)} with Followy. Your reply goes to ${esc(brand)}.</td></tr>
+</table></td></tr></table></body></html>`;
+    return { subject, html, text: `${message}\n\n-- \nSent by ${brand} with Followy. Your reply goes to ${brand}.` };
+  },
+
   /** 6-digit code after signing up. */
   verifyCode(name: string, code: string): Email {
     return layout(`${code} is your Followy code`, hello(name), [

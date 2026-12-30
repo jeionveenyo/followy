@@ -8,7 +8,8 @@ import type { CustomerProfile as Profile } from "@/lib/data/customers";
 import {
   addPendingOrder, addReminder, completeReminder, deleteCustomer, logConversation, removeSpecialDate, saveDeliveryEntry, saveDetails, setAssignee, setOrderStatus, setPriority,
 } from "@/app/(panel)/customers/[id]/actions";
-import { CHANNEL, DIVISIONS, MOOD, ORDER_STATUS, OUTCOME, RATING, TASK_REASON, levelStyle } from "./labels";
+import { ContactButtons, WhatsAppIcon } from "./contact-customer";
+import { CHANNEL, DIVISIONS, MOOD, ORDER_STATUS, OUTCOME, RATING, TASK_REASON, contactText, levelStyle } from "./labels";
 import { Toast } from "./toast";
 import { UpdateModal, type CourierOpt, type Level } from "./update-modal";
 import { useSpeech, type SpeechLang } from "./use-speech";
@@ -20,6 +21,8 @@ type Props = {
   agents: Array<{ id: string; name: string }>;
   canAssign: boolean;
   canDelete: boolean;
+  /** Followy's sending account is connected. */
+  emailReady: boolean;
   merged: boolean;
 };
 
@@ -27,7 +30,7 @@ const card = "min-w-0 rounded-[14px] border border-line bg-white p-[18px]";
 const h2 = "m-0 text-base font-bold";
 const STATUS_KEYS = ["PENDING", "DELIVERED", "RETURNED", "CANCELLED"] as const;
 
-export function CustomerProfileView({ c, levels, couriers, agents, canAssign, canDelete, merged }: Props) {
+export function CustomerProfileView({ c, levels, couriers, agents, canAssign, canDelete, emailReady, merged }: Props) {
   const router = useRouter();
   const [toast, setToast] = useState(merged ? "This phone or email already belongs to this customer, so no new ID was made." : "");
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +148,7 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
             </div>
           </section>
 
-          <LogConversation customerId={c.id} pending={pending} run={run} />
+          <LogConversation c={c} emailReady={emailReady} onSaved={(m) => { setToast(m); router.refresh(); }} onError={setError} pending={pending} run={run} />
 
           <section aria-labelledby="th" className={card}>
             <h2 id="th" className={`${h2} mb-3.5`}>Conversation history (timeline)</h2>
@@ -153,7 +156,8 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
               <ol className="m-0 flex list-none flex-col p-0">
                 {c.followUps.map((f) => {
                   const mood = f.mood ? MOOD[f.mood] : null;
-                  const icon = f.summary || f.outcome === "LEVEL" ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : "@";
+                  const contact = contactText(f, c.name ?? "the customer");
+                  const icon = f.summary || f.outcome === "LEVEL" ? "AI" : f.channel === "CALL" ? "☎" : f.channel === "SMS" ? "SMS" : f.channel === "WHATSAPP" ? <WhatsAppIcon size={16} /> : "@";
                   return (
                     <li key={f.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
@@ -167,8 +171,9 @@ export function CustomerProfileView({ c, levels, couriers, agents, canAssign, ca
                           {mood && <Chip style={mood.chip}>{mood.label}</Chip>}
                         </div>
                         {f.summary && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]">{f.outcome !== "HISTORY" && <strong>Voice summary: </strong>}{f.summary}</p>}
-                        {f.note && <p className="m-0 mt-1.5 leading-relaxed text-[#334155]">{f.note}</p>}
-                        {!f.summary && !f.note && <p className="m-0 mt-1.5 text-muted">{OUTCOME[f.outcome]}.</p>}
+                        {contact && <p className="m-0 mt-1.5 font-semibold text-[#334155]">{contact}</p>}
+                        {f.note && <p className="m-0 mt-1.5 leading-relaxed whitespace-pre-line text-[#334155]">{f.note}</p>}
+                        {!f.summary && !f.note && !contact && <p className="m-0 mt-1.5 text-muted">{OUTCOME[f.outcome]}.</p>}
                       </div>
                     </li>
                   );
@@ -293,13 +298,14 @@ function Reminders({ c, now, pending, run }: { c: Props["c"]; now: Date; pending
   );
 }
 
-function LogConversation({ customerId, pending, run }: { customerId: string; pending: boolean; run: Run }) {
+function LogConversation({ c, emailReady, onSaved, onError, pending, run }: { c: Props["c"]; emailReady: boolean; onSaved: (message: string) => void; onError: (message: string) => void; pending: boolean; run: Run }) {
   const speech = useSpeech();
   const [lang, setLang] = useState<SpeechLang>("bn");
   const [note, setNote] = useState("");
   return (
     <section aria-labelledby="ch" className={`${card} flex flex-col gap-3`}>
       <h2 id="ch" className={h2}>Log a conversation</h2>
+      <ContactButtons customer={{ id: c.id, name: c.name ?? "the customer", phone: c.phone, email: c.email }} emailReady={emailReady} onSaved={onSaved} onError={onError} />
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-sand-2 p-3.5">
         <button type="button" onClick={() => (speech.recording ? speech.stop() : speech.start(lang))} aria-pressed={speech.recording} className="flex cursor-pointer items-center gap-2 rounded-full border-0 px-[18px] py-3 font-bold" style={speech.recording ? { background: "#FF6B5B", color: "#13212E" } : { background: "#13212E", color: "#fff" }}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M19 10v1a7 7 0 0 1-14 0v-1" /><path d="M12 18v4" /></svg>
@@ -325,7 +331,7 @@ function LogConversation({ customerId, pending, run }: { customerId: string; pen
         <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did the customer say?" />
       </label>
       <div className="flex justify-end">
-        <Button type="button" disabled={pending} onClick={() => { if (speech.recording) speech.stop(); run(() => logConversation(customerId, note, speech.transcript), "Saved to the timeline.", () => { setNote(""); speech.reset(); }); }}>Save note</Button>
+        <Button type="button" disabled={pending} onClick={() => { if (speech.recording) speech.stop(); run(() => logConversation(c.id, note, speech.transcript), "Saved to the timeline.", () => { setNote(""); speech.reset(); }); }}>Save note</Button>
       </div>
     </section>
   );

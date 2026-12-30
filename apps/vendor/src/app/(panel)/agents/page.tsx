@@ -11,7 +11,7 @@ export default async function AgentsPage() {
   const [agents, settings, calls, orders, missed, assigned, moods] = await Promise.all([
     db.user.findMany({ where: { role: "AGENT" }, orderBy: [{ active: "desc" }, { name: "asc" }] }),
     getSettingsForVendor(db),
-    db.followUp.groupBy({ by: ["agentId"], where: { createdAt: { gte: dayStart }, outcome: { notIn: ["NOTE", "HISTORY", "LEVEL"] } }, _count: true }),
+    db.followUp.groupBy({ by: ["agentId"], where: { createdAt: { gte: dayStart }, outcome: { notIn: ["NOTE", "HISTORY", "LEVEL", "STARTED"] } }, _count: true }),
     db.order.groupBy({ by: ["createdById"], where: { createdAt: { gte: dayStart } }, _count: true }),
     db.task.groupBy({ by: ["assignedToId"], where: { status: "OPEN", dueAt: { lte: now } }, _count: true }),
     db.customer.groupBy({ by: ["assignedToId"], _count: true }),

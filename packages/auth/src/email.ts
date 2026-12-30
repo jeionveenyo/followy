@@ -7,7 +7,7 @@
  */
 import { randomInt } from "node:crypto";
 import { baseClient, createVendorDb } from "@followy/db";
-import { emails, sendEmail, type Email, type SendResult } from "@followy/mail";
+import { emailReady, emails, sendEmail, type Email, type SendResult } from "@followy/mail";
 import { hashPassword } from "./password.ts";
 import { newToken, sessionExpiry, tokenId } from "./token.ts";
 
@@ -158,4 +158,9 @@ export async function confirmEmailCode(email: string, code: string): Promise<str
   await db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now } });
   await markVendorContactVerified(found.vendorId, user, now);
   return null;
+}
+
+/** Whether brands can email their customers right now (the owner connected Gmail). */
+export function customerEmailReady(): Promise<boolean> {
+  return emailReady(baseClient("vendor"));
 }

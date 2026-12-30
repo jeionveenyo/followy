@@ -42,6 +42,11 @@ export type FollowUpInput = {
   note?: string | null;
   /** Words from the voice recording (browser speech recognition). */
   transcript?: string | null;
+  /**
+   * We wrote to the customer. The note is then our own words, so it says
+   * nothing about their mood or what to say on the next call.
+   */
+  outgoing?: boolean;
 };
 
 /** Save one timeline entry with an automatic summary, mood and next-call tip. */
@@ -49,7 +54,7 @@ export async function logFollowUp(db: VendorDb, key: VendorKey, vendorId: string
   const snapshot = await customerSnapshot(db, input.customerId);
   const spoken = input.transcript?.trim() || null;
   const ai = summarizeConversation([spoken, input.note].filter(Boolean).join(". "), snapshot);
-  const mood = input.mood ?? (TALKED.includes(input.outcome) || spoken || input.note ? ai.mood : null);
+  const mood = input.outgoing ? null : input.mood ?? (TALKED.includes(input.outcome) || spoken || input.note ? ai.mood : null);
 
   const followUp = await db.followUp.create({
     data: {
@@ -62,7 +67,7 @@ export async function logFollowUp(db: VendorDb, key: VendorKey, vendorId: string
       noteEnc: key.encrypt(input.note),
       transcriptEnc: key.encrypt(spoken),
       summaryEnc: key.encrypt(spoken ? `${ai.summary}${ai.language ? ` (spoken in ${ai.language})` : ""}` : null),
-      suggestionEnc: key.encrypt(ai.suggestion),
+      suggestionEnc: key.encrypt(input.outgoing ? null : ai.suggestion),
     },
   });
 
