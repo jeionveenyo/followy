@@ -21,6 +21,8 @@ type Props = {
   pages: number;
   todayCount: number;
   pool: Record<Channel, number>;
+  /** Total-orders numbers that exist, smallest first. */
+  orderCounts: number[];
   levels: Array<Level & { isDefault: boolean }>;
   couriers: CourierOpt[];
   agents: AgentOpt[];
@@ -28,7 +30,7 @@ type Props = {
   canExport: boolean;
   isAdmin: boolean;
   vendorName: string;
-  filters: { q: string; today: boolean; priority: string; rate: string; seg: string; division: string };
+  filters: { q: string; today: boolean; priority: string; rate: string; seg: string; orders: string; division: string };
 };
 
 const labelCls = "flex flex-col gap-1 text-xs font-semibold text-body";
@@ -47,6 +49,8 @@ export function CustomersView(p: Props) {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const now = new Date();
+  // Keep the chosen number in the list even if no customer has it any more.
+  const orderOptions = p.filters.orders ? [...new Set([...p.orderCounts, Number(p.filters.orders)])].sort((a, b) => a - b) : p.orderCounts;
 
   function setParam(patch: Record<string, string | null>) {
     const next = new URLSearchParams(params.toString());
@@ -124,6 +128,12 @@ export function CustomersView(p: Props) {
           <label className={labelCls}>Orders and purchases
             <select value={p.filters.seg || "all"} onChange={(e) => setParam({ seg: e.target.value })} className={fieldCls}>
               <option value="all">Any</option><option value="pending">Has pending orders</option><option value="m1">Bought within 1 month</option><option value="m2">Last bought 1–2 months ago</option><option value="m3">Last bought 2+ months ago</option><option value="once">Bought only once</option><option value="regular">Buys regularly</option><option value="slipping">Slipping away (60+ days)</option><option value="lost">Lost (120+ days)</option><option value="risk">High returns (risky)</option><option value="nofu">No follow-up in 30+ days</option>
+            </select>
+          </label>
+          <label className={labelCls}>Total orders
+            <select value={p.filters.orders || "all"} onChange={(e) => setParam({ orders: e.target.value })} className={fieldCls}>
+              <option value="all">Any number</option>
+              {orderOptions.map((n) => <option key={n} value={n}>{num(n)} {n === 1 ? "order" : "orders"}</option>)}
             </select>
           </label>
           <label className={labelCls}>Division
