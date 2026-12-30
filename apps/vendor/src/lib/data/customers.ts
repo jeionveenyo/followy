@@ -16,6 +16,8 @@ export type CustomerFilters = {
   rate?: string;
   /** pending | m1 | m2 | m3 | once | risk | nofu */
   seg?: string;
+  /** Exact number of total orders. */
+  orders?: number;
   division?: string;
   page?: number;
 };
@@ -91,7 +93,11 @@ export async function listCustomers(filters: CustomerFilters) {
   const q = filters.q?.trim();
   if (q) where.id = { in: await searchCustomerIds(q) };
 
-  const [candidates, totalAll] = await Promise.all([loadCandidates(where), db.customer.count({ where: scope })]);
+  const [candidates, totalAll, orderCounts] = await Promise.all([
+    loadCandidates(where),
+    db.customer.count({ where: scope }),
+    db.customer.findMany({ where: scope, distinct: ["totalOrders"], orderBy: { totalOrders: "asc" }, select: { totalOrders: true } }),
+  ]);
 
   // Today's list: for agents, only their customers, even with "All customers" access.
   const mineToday = (c: Candidate) => user.role === "VENDOR_ADMIN" || c.assignedToId === user.id;
@@ -99,6 +105,7 @@ export async function listCustomers(filters: CustomerFilters) {
   let list = withReason.filter(({ c, reason }) => {
     if (filters.today && (!reason || !mineToday(c))) return false;
     if (filters.rate && deliveryRating(c.deliveredOrders, c.returnedOrders).toLowerCase() !== filters.rate) return false;
+    if (filters.orders !== undefined && c.totalOrders !== filters.orders) return false;
     if (filters.seg && !matchesSegment(c, filters.seg, now)) return false;
     return true;
   });
@@ -128,6 +135,8 @@ export async function listCustomers(filters: CustomerFilters) {
   return {
     total,
     totalAll,
+    /** Every total-orders number this user's customers have, for the filter. */
+    orderCounts: orderCounts.map((c) => c.totalOrders),
     page,
     todayCount: todayAll.length,
     pool,
